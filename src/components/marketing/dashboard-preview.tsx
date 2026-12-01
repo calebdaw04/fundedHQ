@@ -7,7 +7,7 @@ import { DemoProvider, useDemo } from "@/lib/demo/store";
 import { portfolioMetrics } from "@/lib/demo/metrics";
 import { formatCents } from "@/lib/engine";
 import { CumulativeChart } from "@/components/app/charts";
-import { AccountStatusBadge, DrawdownCell, Pnl } from "@/components/app/status";
+import { AccountStatusBadge, AccountTypeBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { SimulatedLabel } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +79,7 @@ function Preview() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium">{d.account.nickname}</span>
+                      <AccountTypeBadge type={d.account.type} />
                       <AccountStatusBadge status={d.status} />
                     </div>
                     <div className="mt-0.5 truncate text-[11px] text-subtle">

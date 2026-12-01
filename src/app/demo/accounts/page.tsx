@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Card, Field, Input, Select } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
-import { AccountStatusBadge, DrawdownCell, Pnl } from "@/components/app/status";
+import { AccountStatusBadge, AccountTypeBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { shortDate } from "@/lib/utils";
 import { FIRM_NOTES, FIRM_OPTIONS } from "@/lib/site";
 
@@ -78,7 +78,7 @@ export default function AccountsPage({ searchParams }: { searchParams: Promise<{
               {rows.map((d) => (
                 <tr key={d.account.id} className={d.account.archived || d.breached ? "opacity-60" : undefined}>
                   <td className="px-4 py-3">
-                    <div className="font-medium">{d.account.nickname}</div>
+                    <div className="flex items-center gap-2 font-medium">{d.account.nickname}<AccountTypeBadge type={d.account.type} /></div>
                     <div className="text-[11px] text-subtle">{d.account.firm} · {d.account.identifier}</div>
                   </td>
                   <td className="px-3 py-3 text-muted">{TYPE_LABEL[d.account.type]}</td>

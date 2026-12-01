@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useDemo } from "@/lib/demo/store";
-import type { DerivedAccount } from "@/lib/demo/model";
+import { TYPE_SHORT, type DerivedAccount } from "@/lib/demo/model";
 import {
   computeConsistency,
   consistencyPeriodDays,
@@ -78,7 +78,7 @@ function ConsistencyView({
         <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Account">
             <Select value={d.account.id} onChange={(e) => onSelect(e.target.value)}>
-              {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.nickname}</option>)}
+              {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.nickname} ({TYPE_SHORT[a.account.type]})</option>)}
             </Select>
           </Field>
           <Field label="Threshold (%)" hint={accountRule && accountRule !== "none" ? "From the account’s rules" : "No rule on the account; 30% shown"}>

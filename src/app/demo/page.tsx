@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle, Select } from "@/components/ui/primitives";
 import { Kpi, PageHeader } from "@/components/app/page-header";
 import { CumulativeChart, DailyPnlChart } from "@/components/app/charts";
-import { AccountStatusBadge, DrawdownCell, Pnl, RiskBadge } from "@/components/app/status";
+import { AccountStatusBadge, AccountTypeBadge, DrawdownCell, Pnl, RiskBadge } from "@/components/app/status";
 import { cn, shortDate } from "@/lib/utils";
 import { FIRM_OPTIONS } from "@/lib/site";
 
@@ -102,7 +102,7 @@ export default function OverviewPage() {
                   m.approaching.slice(0, 5).map((d) => (
                     <li key={d.account.id} className="flex items-center gap-3 px-4 py-3">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{d.account.nickname}</div>
+                        <div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{d.account.nickname}</span><AccountTypeBadge type={d.account.type} /></div>
                         <div className="text-[11px] text-subtle">{d.account.firm}</div>
                       </div>
                       <RiskBadge status={d.drawdown.overallStatus} />
@@ -142,7 +142,7 @@ export default function OverviewPage() {
                   <li className="px-4 py-6 text-sm text-muted">No estimated dates. Accounts may already be eligible or missing rules.</li>
                 ) : m.upcomingPayouts.map(({ account: d, date }) => (
                   <li key={d.account.id} className="flex items-center justify-between px-4 py-3 text-sm">
-                    <span className="truncate">{d.account.nickname}</span>
+                    <span className="flex min-w-0 items-center gap-2"><span className="truncate">{d.account.nickname}</span><AccountTypeBadge type={d.account.type} /></span>
                     <span className="num text-muted">{shortDate(date)}</span>
                   </li>
                 ))}
@@ -153,7 +153,7 @@ export default function OverviewPage() {
               <ul className="divide-y divide-line">
                 {derived.filter((d) => !d.account.archived && !d.breached && (!firm || d.account.firm === firm)).map((d) => (
                   <li key={d.account.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                    <span className="truncate">{d.account.nickname}</span>
+                    <span className="flex min-w-0 items-center gap-2"><span className="truncate">{d.account.nickname}</span><AccountTypeBadge type={d.account.type} /></span>
                     <AccountStatusBadge status={d.status} />
                   </li>
                 ))}

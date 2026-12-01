@@ -6,7 +6,8 @@ import { useDemo } from "@/lib/demo/store";
 import { formatBps, formatCents, parseMoneyToCents, PAYOUT_DISCLAIMER, simulateWithdrawal, type WithdrawalScenario } from "@/lib/engine";
 import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { Kpi, PageHeader, EmptyState } from "@/components/app/page-header";
-import { PayoutBadge, Pnl } from "@/components/app/status";
+import { AccountTypeBadge, PayoutBadge, Pnl } from "@/components/app/status";
+import { TYPE_SHORT } from "@/lib/demo/model";
 import { cn, shortDate } from "@/lib/utils";
 
 export default function PayoutsPage() {
@@ -38,7 +39,7 @@ export default function PayoutsPage() {
                 <Card key={d.account.id}>
                   <CardHeader>
                     <div>
-                      <CardTitle>{d.account.nickname}</CardTitle>
+                      <div className="flex items-center gap-2"><CardTitle>{d.account.nickname}</CardTitle><AccountTypeBadge type={d.account.type} /></div>
                       <p className="mt-0.5 text-[11px] text-subtle">{d.account.firm} · {d.account.identifier}</p>
                     </div>
                     <PayoutBadge status={p.status} />
@@ -129,7 +130,7 @@ function ScenarioCalculator() {
         <div className="grid gap-3">
           <Field label="Account">
             <Select value={d?.account.id ?? ""} onChange={(e) => setId(e.target.value)}>
-              {funded.map((x) => <option key={x.account.id} value={x.account.id}>{x.account.nickname}</option>)}
+              {funded.map((x) => <option key={x.account.id} value={x.account.id}>{x.account.nickname} ({TYPE_SHORT[x.account.type]})</option>)}
             </Select>
           </Field>
           <Field label="Hypothetical withdrawal ($)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>

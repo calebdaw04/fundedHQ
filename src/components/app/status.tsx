@@ -1,6 +1,7 @@
 import { Badge, Meter } from "@/components/ui/primitives";
 import { formatCents, type DrawdownResult, type PayoutStatus, type RiskStatus } from "@/lib/engine";
-import { STATUS_LABEL, type DisplayStatus } from "@/lib/demo/model";
+import { STATUS_LABEL, TYPE_LABEL, TYPE_SHORT, type DisplayStatus } from "@/lib/demo/model";
+import type { AccountType } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 
 export const RISK_LABEL: Record<RiskStatus, string> = {
@@ -30,6 +31,16 @@ export function AccountStatusBadge({ status }: { status: DisplayStatus }) {
     } as const
   )[status];
   return <Badge tone={tone}>{STATUS_LABEL[status]}</Badge>;
+}
+
+/** Eval / Funded / Live, shown next to account names everywhere. */
+export function AccountTypeBadge({ type }: { type: AccountType }) {
+  const tone = ({ evaluation: "info", sim_funded: "neutral", live_funded: "accent" } as const)[type];
+  return (
+    <Badge tone={tone} title={TYPE_LABEL[type]} className="shrink-0">
+      {TYPE_SHORT[type]}
+    </Badge>
+  );
 }
 
 export const PAYOUT_LABEL: Record<PayoutStatus, string> = {

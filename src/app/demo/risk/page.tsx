@@ -17,8 +17,9 @@ import {
 } from "@/lib/engine";
 import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { Kpi, PageHeader } from "@/components/app/page-header";
-import { DrawdownCell, RiskBadge } from "@/components/app/status";
+import { AccountTypeBadge, DrawdownCell, RiskBadge } from "@/components/app/status";
 import { cn } from "@/lib/utils";
+import { TYPE_SHORT } from "@/lib/demo/model";
 
 const METHOD_LABEL = { static: "Static", eod_trailing: "EOD trailing", intraday_trailing: "Intraday trailing" } as const;
 
@@ -81,7 +82,7 @@ export default function RiskPage() {
               {rows.map(({ d, dd }) => (
                 <tr key={d.account.id}>
                   <td className="px-4 py-3">
-                    <div className="font-medium">{d.account.nickname}</div>
+                    <div className="flex items-center gap-2 font-medium">{d.account.nickname}<AccountTypeBadge type={d.account.type} /></div>
                     <div className="text-[11px] text-subtle">{d.account.firm}</div>
                   </td>
                   <td className="px-3 py-3 text-muted">
@@ -103,7 +104,7 @@ export default function RiskPage() {
         </Card>
       )}
 
-      {ready ? <PositionRiskCalculator accounts={rows.map(({ d, dd }) => ({ id: d.account.id, name: d.account.nickname, cushion: dd.daily ? Math.min(dd.remainingCushion, dd.daily.remaining) : dd.remainingCushion }))} /> : null}
+      {ready ? <PositionRiskCalculator accounts={rows.map(({ d, dd }) => ({ id: d.account.id, name: `${d.account.nickname} (${TYPE_SHORT[d.account.type]})`, cushion: dd.daily ? Math.min(dd.remainingCushion, dd.daily.remaining) : dd.remainingCushion }))} /> : null}
     </div>
   );
 }

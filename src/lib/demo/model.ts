@@ -24,7 +24,7 @@ export type DisplayStatus =
 export const STATUS_LABEL: Record<DisplayStatus, string> = {
   active: "Active",
   evaluation_passed: "Evaluation passed",
-  funded: "Funded",
+  funded: "Active",
   payout_eligible: "Payout eligible",
   at_risk: "At risk",
   failed: "Breached",
@@ -35,6 +35,13 @@ export const TYPE_LABEL: Record<AccountType, string> = {
   evaluation: "Evaluation",
   sim_funded: "Simulated funded",
   live_funded: "Live funded",
+};
+
+/** Short labels for compact lists. */
+export const TYPE_SHORT: Record<AccountType, string> = {
+  evaluation: "Eval",
+  sim_funded: "Funded",
+  live_funded: "Live",
 };
 
 export interface Account {
