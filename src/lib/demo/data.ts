@@ -83,7 +83,6 @@ export function createDemoAccounts(today: IsoDate): Account[] {
   const apexPayoutDate = apexDays[apexDays.length - 9]!.date;
   const tptDays = series(today, 14, 21, 11_000, 50_000);
   const mffDays = series(today, 18, 3, -9_000, 70_000);
-  const liveDays = series(today, 10, 11, 6_000, 40_000);
 
   return [
     account(today, {
@@ -157,25 +156,6 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 22_800,
-    }),
-    account(today, {
-      nickname: "MFFU live",
-      identifier: "MFF-LIVE-0007",
-      firm: "My Funded Futures",
-      plan: "Live",
-      type: "live_funded",
-      platform: "Tradovate",
-      purchaseDate: addDays(today, -120),
-      activationDate: addDays(today, -16),
-      accountSize: 5_000_000,
-      ledger: { startingBalance: 5_000_000, days: liveDays, payouts: [] },
-      drawdownRules: { ...trailing(200_000, 5_000_000), method: "static" },
-      // Plan not recorded, so the split is unknown (as is the safety buffer).
-      payoutRules: illustrativePayout({ profitSplitBps: null, splitSchedule: null, safetyBuffer: null }),
-      profitTarget: null,
-      minTradingDaysToPass: null,
-      feesPaid: 0,
-      notes: "Plan and safety buffer not recorded yet, so the split and payout eligibility show as unknown.",
     }),
     account(today, {
       nickname: "TPT 25K",

@@ -34,7 +34,15 @@ test.describe("demo workspace", () => {
     await expect(page.getByText(/70% \(payouts 1–2\), 80% \(payouts 3–4\), 90% \(payout 5\+\)/)).toBeVisible();
   });
 
-  test("unverifiable accounts say so", async ({ page }) => {
+  test("accounts without payout rules say eligibility can't be verified", async ({ page }) => {
+    await page.goto("/demo/accounts");
+    await page.getByRole("button", { name: "Add accounts" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Prop firm").selectOption("Topstep");
+    await dialog.getByLabel("Nickname").fill("No rules yet");
+    await dialog.getByLabel("Account type").selectOption("sim_funded");
+    await dialog.getByLabel(/Fill the other payout rules/).uncheck();
+    await dialog.getByRole("button", { name: "Add accounts" }).click();
     await page.goto("/demo/payouts");
     await expect(page.getByText("Unable to verify eligibility").first()).toBeVisible();
   });
