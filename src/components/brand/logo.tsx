@@ -13,10 +13,10 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)} aria-label="FundedOS home">
+    <Link href={href} className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)} aria-label="FundedHQ home">
       <LogoMark />
       <span>
-        Funded<span className="text-accent">OS</span>
+        Funded<span className="text-accent">HQ</span>
       </span>
     </Link>
   );

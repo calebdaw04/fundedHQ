@@ -1,5 +1,5 @@
 export const site = {
-  name: "FundedOS",
+  name: "FundedHQ",
   slogan: "Manage every account. Master every rule.",
   description:
     "Track funded and evaluation accounts across prop firms, monitor drawdowns, estimate payout eligibility and run your trading business from one dashboard.",
@@ -18,7 +18,7 @@ export interface FirmListing {
 }
 
 /**
- * Firms with planned rule templates. FundedOS has no partnership with any of
+ * Firms with planned rule templates. FundedHQ has no partnership with any of
  * them and no automatic integration is live yet.
  */
 export const firms: FirmListing[] = [
@@ -82,24 +82,24 @@ export const plans: Plan[] = [
 
 export const faqs: { q: string; a: string }[] = [
   {
-    q: "Does FundedOS connect to my prop firm or trading platform automatically?",
+    q: "Does FundedHQ connect to my prop firm or trading platform automatically?",
     a: "Not yet. Today you add accounts manually or import CSV exports from your trading platform. Automatic connections will only be added where an official API, your authorization and the platform's terms allow it. We will never ask for your brokerage password.",
   },
   {
     q: "Are the payout and drawdown numbers official?",
-    a: "No. FundedOS calculates estimates from the rules and data you have on record. Your prop firm's own systems and official rules always decide pass, fail and payout outcomes.",
+    a: "No. FundedHQ calculates estimates from the rules and data you have on record. Your prop firm's own systems and official rules always decide pass, fail and payout outcomes.",
   },
   {
     q: "Where do the firm rules come from?",
     a: "Each rule version records its official source and the date it was last verified. Until a template has been checked against official documentation it is marked unverified, and you confirm or edit the values for your own accounts.",
   },
   {
-    q: "Is FundedOS affiliated with any prop firm?",
-    a: "No. FundedOS is independent and has no partnership with the firms listed. Firm names are used only to identify the accounts you track.",
+    q: "Is FundedHQ affiliated with any prop firm?",
+    a: "No. FundedHQ is independent and has no partnership with the firms listed. Firm names are used only to identify the accounts you track.",
   },
   {
     q: "Is my account balance my money?",
-    a: "Usually not. Evaluation and simulated funded balances are notional. FundedOS keeps them separate from the cash payouts you actually receive and the fees you actually pay.",
+    a: "Usually not. Evaluation and simulated funded balances are notional. FundedHQ keeps them separate from the cash payouts you actually receive and the fees you actually pay.",
   },
   {
     q: "Can I cancel any time?",

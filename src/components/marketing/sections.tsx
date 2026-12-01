@@ -115,7 +115,7 @@ export function FirmsSection() {
           </table>
         </div>
         <p className="mt-4 text-xs text-subtle">
-          FundedOS is independent and is not affiliated with, endorsed by or partnered with any firm listed. Names identify the accounts you track.
+          FundedHQ is independent and is not affiliated with, endorsed by or partnered with any firm listed. Names identify the accounts you track.
         </p>
       </div>
     </section>

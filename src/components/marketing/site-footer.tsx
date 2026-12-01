@@ -32,10 +32,10 @@ export function SiteFooter() {
         </div>
         <div className="mt-12 border-t border-line pt-6 text-xs leading-relaxed text-subtle">
           <p>
-            FundedOS is an account-tracking and calculation tool. It is not a broker, does not execute trades and does not provide
+            FundedHQ is an account-tracking and calculation tool. It is not a broker, does not execute trades and does not provide
             investment, trading, tax or legal advice. All drawdown, payout and consistency figures are estimates based on the rules
             and data you provide; your prop firm’s official rules and systems decide outcomes. Trading futures involves substantial
-            risk of loss. FundedOS is not affiliated with any prop firm or trading platform named on this site.
+            risk of loss. FundedHQ is not affiliated with any prop firm or trading platform named on this site.
           </p>
           <p className="mt-3">© {new Date().getFullYear()} {site.name}</p>
         </div>

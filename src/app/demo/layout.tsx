@@ -8,7 +8,7 @@ import { DEMO_RULES_NOTICE } from "@/lib/demo/data";
 
 export const metadata: Metadata = {
   title: "Interactive demo",
-  description: "Explore FundedOS with fictional prop firm accounts. Nothing you do in the demo is saved.",
+  description: "Explore FundedHQ with fictional prop firm accounts. Nothing you do in the demo is saved.",
   alternates: { canonical: "/demo" },
 };
 

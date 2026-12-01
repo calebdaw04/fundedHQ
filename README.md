@@ -1,8 +1,8 @@
-# FundedOS
+# FundedHQ
 
 **Manage every account. Master every rule.**
 
-FundedOS is a prop firm account management platform for futures day traders: every evaluation and funded account in one place, with drawdown monitoring, payout eligibility estimates, consistency tracking and real trading-business profitability.
+FundedHQ is a prop firm account management platform for futures day traders: every evaluation and funded account in one place, with drawdown monitoring, payout eligibility estimates, consistency tracking and real trading-business profitability.
 
 > Status: Milestone 1 (landing page and interactive demo) and the calculation engine are built. Accounts, billing and the other sections are in progress. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
 
@@ -111,4 +111,4 @@ Vercel-compatible. Add the environment variables in the project settings and dep
 
 ## Disclaimer
 
-FundedOS is not a broker and does not provide investment, trading, tax or legal advice. Futures trading involves substantial risk of loss.
+FundedHQ is not a broker and does not provide investment, trading, tax or legal advice. Futures trading involves substantial risk of loss.

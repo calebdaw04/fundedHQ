@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy policy", alternates: { canon
 export default function PrivacyPage() {
   return (
     <PageShell title="Privacy policy" updated="November 30, 2026">
-      <p>This policy explains what information FundedOS collects, why, and the choices you have.</p>
+      <p>This policy explains what information FundedHQ collects, why, and the choices you have.</p>
       <h2>Information we collect</h2>
       <ul>
         <li>Account details you give us, such as your name and email address.</li>

@@ -1,8 +1,8 @@
 {
-  "name": "fundedos",
+  "name": "fundedhq",
   "version": "0.1.0",
   "private": true,
-  "description": "FundedOS — prop firm account management for futures day traders.",
+  "description": "FundedHQ — prop firm account management for futures day traders.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

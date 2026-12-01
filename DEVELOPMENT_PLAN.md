@@ -1,8 +1,8 @@
-# FundedOS — Development plan
+# FundedHQ — Development plan
 
 _Last updated: 2026-11-30_
 
-FundedOS is a prop firm account management platform for futures day traders. This plan tracks the six build milestones, what is done, how it was checked, and what is known to be incomplete.
+FundedHQ is a prop firm account management platform for futures day traders. This plan tracks the six build milestones, what is done, how it was checked, and what is known to be incomplete.
 
 ## Status at a glance
 

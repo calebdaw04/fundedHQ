@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "FundedOS — Every prop firm. Every account. One dashboard.";
+export const alt = "FundedHQ — Every prop firm. Every account. One dashboard.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -21,7 +21,7 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", fontSize: 36, fontWeight: 600 }}>
-          Funded<span style={{ color: "#34D399" }}>OS</span>
+          Funded<span style={{ color: "#34D399" }}>HQ</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 68, fontWeight: 600, lineHeight: 1.05, letterSpacing: -1.5 }}>
