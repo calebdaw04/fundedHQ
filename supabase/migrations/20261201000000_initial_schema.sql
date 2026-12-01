@@ -514,6 +514,18 @@ create policy audit_logs_admin_read on public.audit_logs for select to authentic
   using (public.is_admin());
 
 -- ---------------------------------------------------------------------------
+-- Table privileges. Granted explicitly so the schema works whether or not the
+-- Supabase project grants Data API access to new tables automatically.
+-- Row-level security above still decides which rows each user can touch.
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+-- Signed-out visitors can only read the public firm catalogue.
+revoke all on all tables in schema public from anon;
+grant select on public.prop_firms, public.firm_plans, public.rule_versions to anon;
+
+-- ---------------------------------------------------------------------------
 -- Column privileges: stop users changing fields they shouldn't
 -- ---------------------------------------------------------------------------
 revoke update on public.profiles from anon, authenticated;
