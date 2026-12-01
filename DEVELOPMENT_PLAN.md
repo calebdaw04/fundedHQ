@@ -10,7 +10,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 |---|---|---|
 | 1 | Project setup, design system, landing page, navigation, interactive demo | **Done** — built and checked locally by the owner |
 | 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
-| 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Code done** (2026-12-01): engine and tests earlier; Firm Rules page, admin rule editor and templates in the account form now — owner to run `npm run check` / `npm run build` |
+| 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Done** — engine, Firm Rules page, admin rule editor and templates; `npm run check` (171 tests) and `npm run build` pass locally (2026-12-01) |
 | 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
 | 5 | Stripe billing, entitlements, notifications | Not started |
 | 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
@@ -67,7 +67,7 @@ Known limitations:
 - `rules.ts`: versioned rule resolution by firm, plan, type and purchase date; pinned versions for historical accounts; per-account overrides.
 - 94 tests covering boundaries, missing data, historical rule versions, withdrawals, negative balances and conflicting data.
 
-### Milestone 3, second part — firm rules ✅ (code, 2026-12-01)
+### Milestone 3, second part — firm rules ✅ (2026-12-01; checked and built locally by the owner, rule editor used against Supabase)
 
 Done:
 - **Firm Rules page** (`/demo/rules`, `/app/rules`): firms list; per firm the published templates by plan and type with every rule (unknown values shown as “Not on record”), effective date and purchase window, source link, check date and verification badge; earlier versions; the sourced profit splits (`FIRM_SPLITS`) and notes (`FIRM_NOTES`); account types offered; and the trader’s accounts at that firm (template version, values changed from it, newer version available).
