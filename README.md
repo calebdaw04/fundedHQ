@@ -86,11 +86,26 @@ See [`.env.example`](./.env.example). Highlights:
 - `STRIPE_*` — use **test mode** keys during development.
 - `RESEND_API_KEY`, `EMAIL_FROM` — transactional email.
 
-## Database setup (Milestone 2)
+## Database and sign-in setup (Milestone 2)
 
-1. Create a Supabase project (or run `supabase start` locally with the Supabase CLI).
-2. Apply migrations: `supabase db push` (or `supabase migration up` locally).
-3. Enable email confirmations under Authentication → Providers → Email. Optionally enable Google and set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+The demo at `/demo` works without any of this. Signing up and saving accounts needs a Supabase project.
+
+1. **Create a project** at [supabase.com](https://supabase.com) (free tier is fine), or run `supabase start` locally with the Supabase CLI.
+2. **Create the tables.** In the Supabase dashboard open **SQL Editor**, paste the whole of `supabase/migrations/20261201000000_initial_schema.sql`, run it, then do the same with `supabase/seed.sql` (the firm list). With the CLI: `supabase link` then `supabase db push`.
+3. **Add the keys.** Copy `.env.example` to `.env.local`. From **Project Settings → API** copy the Project URL into `NEXT_PUBLIC_SUPABASE_URL`, the `anon` public key into `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the `service_role` key into `SUPABASE_SERVICE_ROLE_KEY` (server only — used for account deletion; never prefix it with `NEXT_PUBLIC_`). Restart `npm run dev`.
+4. **Set the redirect URLs.** In **Authentication → URL Configuration** set *Site URL* to `http://localhost:3000` (your real domain later) and add `http://localhost:3000/auth/callback` to *Redirect URLs*.
+5. **Email confirmation** is on by default (Authentication → Providers → Email). Supabase's built-in email sender is rate-limited and meant for testing; add custom SMTP (for example Resend) before real users sign up.
+6. **Google sign-in (optional).** Enable Google under Authentication → Providers with a Google Cloud OAuth client whose redirect URI is the callback URL Supabase shows there, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+
+Then sign up at `/signup`, confirm the email, answer the onboarding questions and add your first account.
+
+**Database tests.** `scripts/test-db.sh` loads the migration into a throwaway Postgres and runs `supabase/tests/rls_test.sql`, which checks that users can only see and change their own rows and can't edit protected columns.
+
+### How the app is protected
+
+- `src/proxy.ts` refreshes the session and redirects signed-out visitors away from `/app` and `/onboarding`.
+- Every page and Server Action checks the user again; Postgres row-level security limits every query to the user's own rows, and column grants stop users editing their plan, status flags or audit logs.
+- The service-role key is only used in `src/lib/supabase/admin.ts`, which is marked `server-only`.
 
 ## Stripe setup (Milestone 5)
 

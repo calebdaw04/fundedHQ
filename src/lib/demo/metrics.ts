@@ -1,5 +1,5 @@
 import { addDays, compareDates, type Cents, type IsoDate } from "@/lib/engine";
-import type { DemoExpense } from "./data";
+import type { Expense } from "./model";
 import type { DerivedAccount } from "./model";
 
 export type RangeKey = "7d" | "30d" | "90d" | "all";
@@ -52,7 +52,7 @@ export interface PortfolioMetrics {
 
 export function portfolioMetrics(
   all: DerivedAccount[],
-  expenses: DemoExpense[],
+  expenses: Expense[],
   today: IsoDate,
   range: RangeKey = "30d",
   firm: string | null = null,

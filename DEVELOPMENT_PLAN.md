@@ -1,6 +1,6 @@
 # FundedHQ — Development plan
 
-_Last updated: 2026-11-30_
+_Last updated: 2026-12-01_
 
 FundedHQ is a prop firm account management platform for futures day traders. This plan tracks the six build milestones, what is done, how it was checked, and what is known to be incomplete.
 
@@ -8,8 +8,8 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 
 | Milestone | Scope | Status |
 |---|---|---|
-| 1 | Project setup, design system, landing page, navigation, interactive demo | **Done — needs a first local build** |
-| 2 | Supabase schema, authentication, onboarding, persistent accounts | Not started |
+| 1 | Project setup, design system, landing page, navigation, interactive demo | **Done** — built and checked locally by the owner |
+| 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — needs a local build and a Supabase project to try end to end |
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests | **Engine and tests done** (pulled forward); rules admin UI pending |
 | 4 | Trading calendar, expenses, analytics, CSV imports | Not started |
 | 5 | Stripe billing, entitlements, notifications | Not started |
@@ -50,7 +50,6 @@ Done:
 - Profit splits: `src/lib/engine/split.ts` supports flat splits, splits by payout number (e.g. Alpha Futures Standard 70/70/80/80/90) and first-amount allowances (e.g. 100% of the first $10,000, then 90%). `src/lib/firm-splits.ts` lists each firm's published splits by plan with source, source type (official or third-party) and check date (2026-12-01). New accounts default to their firm's split and can pick another plan or a custom %. The Payout Center shows each account's split and the amount the trader receives, plus a split-by-firm table. Third-party figures (Apex, MFFU, Take Profit Trader, FundedNext Futures, Alpha Futures Advanced/Zero) need confirming against the firms' own pages.
 - Account types per firm (`FIRM_ACCOUNT_TYPES` in `src/lib/site.ts`): My Funded Futures offers evaluation and funded accounts only, so Add accounts hides "Live funded" for it (per the owner). Other firms allow all three types.
 - Firm pickers (overview filter, add-account form) offer a shared list in `src/lib/site.ts` (`FIRM_OPTIONS`), plus "Other…".
-- Login and sign-up pages say plainly that accounts are not open yet and point to the demo.
 - Playwright specs for the landing page and demo (`e2e/`).
 
 Known limitations:
@@ -70,14 +69,32 @@ Known limitations:
 
 Still to do in Milestone 3: rule-version admin screens and the Firm Rules page (needs the database from Milestone 2).
 
-## Milestone 2 — Supabase, auth, onboarding, persistence (next)
+## Milestone 2 — Supabase, auth, onboarding, persistence ✅ (code)
 
-Plan:
-1. Migrations in `supabase/migrations/` for: profiles, prop_firms, firm_plans, rule_versions, trading_accounts, account_rule_overrides, account_balance_snapshots, daily_pnl, trade_imports, trades, payouts, expenses, subscriptions, notifications, notification_preferences, integration_connections, audit_logs. UUID keys, foreign keys, indexes, unique constraints (e.g. one `daily_pnl` row per account, date and source), timestamps, `bigint` cents for money, row-level security on every user table.
-2. `@supabase/ssr` clients (browser, server, middleware); service-role key only in server code.
-3. Email/password sign-up with verification, password reset, Google OAuth behind `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`, protected `/app` routes, account deletion.
-4. Onboarding: firms traded, account count, platforms, goals, first account.
-5. Move the demo screens onto real data behind auth, reusing the engine and components.
+Done:
+- **Schema** (`supabase/migrations/20261201000000_initial_schema.sql`): the 17 tables from the spec with UUID keys, foreign keys, indexes, timestamps and `bigint` cents. Unique constraints include one `daily_pnl` row per account, date and source, and one account per firm and identifier per user. A trigger creates the profile, notification preferences and free subscription on sign-up. Row-level security is on for every table; column grants stop users editing their plan, subscription, integration connections or audit logs. `supabase/seed.sql` lists the nine firms.
+- **Database tests**: `supabase/tests/rls_test.sql` (35 checks: cross-user reads and writes, protected columns, constraints), run against real Postgres with `scripts/test-db.sh`.
+- **Auth** (`@supabase/ssr`): email and password sign-up with email verification, sign-in, password reset, Google behind `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`, `/auth/callback` (PKCE code and email-link tokens), sign-out by POST. `src/proxy.ts` (Next 16's replacement for middleware) refreshes the session and guards `/app` and `/onboarding`; pages and Server Actions check the user again. Redirect targets are restricted to same-site paths.
+- **Onboarding** (`/onboarding`): firms (list plus "another firm"), account count, platforms, goals; then either the dashboard or straight to the Add Account form for the first account.
+- **Persistent accounts**: the demo screens became shared workspace views (`src/components/workspace/`) fed by either the in-memory demo store or `LiveWorkspaceProvider`, which saves through Server Actions (`src/app/app/actions.ts`): create (bulk up to 50), edit details and rules, log a day, set balance, record payout, duplicate, archive, mark breached, delete. Inputs are validated with Zod; every change is written to `audit_logs`. Evaluation fees are stored as expenses. Imported daily P&L outranks manual entries for the same date (integration > CSV > manual).
+- **Payout rules editor** in the account form. Blank fields mean "unknown" (shown as *Unable to verify*), 0 means "confirmed none". Only the demo has an "illustrative values" button; real accounts start empty so no firm rules are invented.
+- **Settings** (`/app/settings`): display name, risk warning levels (now used by the Risk Monitor and drawdown statuses), JSON export of all your data, and account deletion (type DELETE; uses the service-role key server-side, cascades every row).
+- Unit tests for the database mappers, validation schemas and onboarding parsing.
+
+How this session was checked (still no npm registry here):
+| Check | Result |
+|---|---|
+| Migration + 35 RLS tests on PostgreSQL 16 | **Passed** |
+| Unit tests (engine, payout form, mappers, validation) | **Passed** through a Vitest stand-in with zod 4 (two engine assertions use `expect.arrayContaining`, which the stand-in lacks; they passed in the owner's real run) |
+| Type check against stand-in types; syntax check of all files | **Passed** |
+| Demo screens rendered in headless Chrome | **Passed**, no runtime errors |
+| `npm run check`, `npm run build`, Playwright, sign-up against a real Supabase project | **Not run here** — owner to run locally |
+
+Known limitations:
+- Plan limits (free tier account caps) are not enforced yet; entitlements arrive with billing in Milestone 5.
+- Fees can only be entered when an account is created; editing fees and general expenses comes with the Expenses page in Milestone 4.
+- Supabase's built-in email sender is for testing only; custom SMTP is needed before real users.
+- Not deployed anywhere, and no payments or brokerage connections are active.
 
 ## Milestone 4 — Calendar, expenses, analytics, CSV import
 

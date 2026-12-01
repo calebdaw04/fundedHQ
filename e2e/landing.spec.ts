@@ -29,8 +29,20 @@ test.describe("landing page", () => {
     }
   });
 
-  test("auth pages are honest about not being open yet", async ({ page }) => {
-    await page.goto("/signup");
-    await expect(page.getByText(/Accounts are not open yet/)).toBeVisible();
+  test("auth pages load with email and password fields", async ({ page }) => {
+    for (const path of ["/login", "/signup"]) {
+      await page.goto(path);
+      await expect(page.getByLabel("Email")).toBeVisible();
+      await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+    }
+    await page.goto("/forgot-password");
+    await expect(page.getByLabel("Email")).toBeVisible();
+  });
+
+  test("the app and onboarding are not reachable signed out", async ({ page }) => {
+    for (const path of ["/app", "/app/accounts", "/onboarding"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/login/);
+    }
   });
 });

@@ -16,7 +16,7 @@ export default function DemoLayout({ children }: { children: React.ReactNode }) 
   return (
     <DemoProvider>
       <div className="flex min-h-dvh flex-col lg:flex-row">
-        <Sidebar />
+        <Sidebar basePath="/demo" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warn/20 bg-warn/[0.06] px-4 py-2 text-xs text-warn sm:px-6">
             <span>

@@ -12,6 +12,7 @@ import {
   type IsoDate,
   type PayoutEvaluation,
   type PayoutRuleSet,
+  type WarningLevels,
 } from "@/lib/engine";
 
 export type DisplayStatus =
@@ -38,6 +39,38 @@ export const TYPE_LABEL: Record<AccountType, string> = {
   sim_funded: "Simulated funded",
   live_funded: "Live funded",
 };
+
+export type ExpenseCategory =
+  | "evaluation_fee"
+  | "activation_fee"
+  | "reset_fee"
+  | "monthly_account_fee"
+  | "platform_subscription"
+  | "market_data"
+  | "trade_copier"
+  | "education"
+  | "other";
+
+export const EXPENSE_LABEL: Record<ExpenseCategory, string> = {
+  evaluation_fee: "Evaluation fees",
+  activation_fee: "Activation fees",
+  reset_fee: "Reset fees",
+  monthly_account_fee: "Monthly account fees",
+  platform_subscription: "Trading platform subscriptions",
+  market_data: "Market data",
+  trade_copier: "Trade copier subscriptions",
+  education: "Educational expenses",
+  other: "Other expenses",
+};
+
+/** A business expense not tied to one account's fees. */
+export interface Expense {
+  id: string;
+  date: IsoDate;
+  category: ExpenseCategory;
+  description: string;
+  amount: Cents;
+}
 
 /** Short labels for compact lists. */
 export const TYPE_SHORT: Record<AccountType, string> = {
@@ -95,8 +128,8 @@ export interface DerivedAccount {
   cashReceived: Cents;
 }
 
-export function deriveAccount(account: Account, today: IsoDate): DerivedAccount {
-  const drawdown = computeDrawdown(account.ledger, account.drawdownRules, { today });
+export function deriveAccount(account: Account, today: IsoDate, warningLevels?: WarningLevels): DerivedAccount {
+  const drawdown = computeDrawdown(account.ledger, account.drawdownRules, { today, warningLevels });
   const funded = account.type !== "evaluation";
   const payout = funded
     ? evaluatePayout({ ledger: account.ledger, drawdownRules: account.drawdownRules, payoutRules: account.payoutRules, today })

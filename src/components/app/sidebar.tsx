@@ -4,16 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronsLeft, Menu, X } from "lucide-react";
-import { DEMO_NAV } from "./nav";
+import { navHref, WORKSPACE_NAV } from "./nav";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
-function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function NavLinks({ basePath, collapsed, onNavigate }: { basePath: string; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
     <ul className="space-y-0.5">
-      {DEMO_NAV.map(({ href, label, icon: Icon, milestone }) => {
-        const active = href === "/demo" ? pathname === "/demo" : pathname.startsWith(href);
+      {WORKSPACE_NAV.map(({ segment, label, icon: Icon, milestone }) => {
+        const href = navHref(basePath, segment);
+        const active = segment === "" ? pathname === basePath : pathname.startsWith(href);
         return (
           <li key={href}>
             <Link
@@ -44,7 +45,7 @@ function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ basePath }: { basePath: string }) {
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -57,10 +58,10 @@ export function Sidebar() {
         )}
       >
         <div className={cn("flex h-14 items-center border-b border-line px-3", collapsed ? "justify-center" : "justify-between")}>
-          {collapsed ? <LogoMark /> : <Logo href="/demo" />}
+          {collapsed ? <LogoMark /> : <Logo href={basePath} />}
         </div>
         <nav className="flex-1 overflow-y-auto p-2" aria-label="Workspace">
-          <NavLinks collapsed={collapsed} />
+          <NavLinks basePath={basePath} collapsed={collapsed} />
         </nav>
         <button
           type="button"
@@ -74,7 +75,7 @@ export function Sidebar() {
       </aside>
 
       <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-bg-2/95 px-4 backdrop-blur lg:hidden">
-        <Logo href="/demo" />
+        <Logo href={basePath} />
         <button type="button" onClick={() => setMobileOpen(true)} className="rounded-md p-2 text-muted hover:text-fg" aria-label="Open navigation">
           <Menu className="size-5" />
         </button>
@@ -84,13 +85,13 @@ export function Sidebar() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-line bg-bg-2">
             <div className="flex h-14 items-center justify-between border-b border-line px-3">
-              <Logo href="/demo" />
+              <Logo href={basePath} />
               <button type="button" onClick={() => setMobileOpen(false)} className="rounded-md p-2 text-muted" aria-label="Close navigation">
                 <X className="size-5" />
               </button>
             </div>
             <nav className="flex-1 overflow-y-auto p-2" aria-label="Workspace">
-              <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} />
+              <NavLinks basePath={basePath} collapsed={false} onNavigate={() => setMobileOpen(false)} />
             </nav>
           </div>
         </div>

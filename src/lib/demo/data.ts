@@ -1,5 +1,5 @@
 import { addDays, isWeekday, type Cents, type DayRecord, type DrawdownRuleSet, type IsoDate, type PayoutRuleSet } from "@/lib/engine";
-import type { Account } from "./model";
+import type { Account, Expense } from "./model";
 import { splitsForFirm } from "@/lib/firm-splits";
 
 /**
@@ -233,17 +233,9 @@ export function createDemoAccounts(today: IsoDate): Account[] {
   ];
 }
 
-export interface DemoExpense {
-  id: string;
-  date: IsoDate;
-  category: "Platform subscription" | "Market data" | "Trade copier" | "Education" | "Other";
-  description: string;
-  amount: Cents;
-}
-
-export function createDemoExpenses(today: IsoDate): DemoExpense[] {
+export function createDemoExpenses(today: IsoDate): Expense[] {
   return [
-    { id: newId(), date: addDays(today, -28), category: "Platform subscription", description: "Charting platform (monthly)", amount: 9_900 },
-    { id: newId(), date: addDays(today, -28), category: "Market data", description: "CME bundle (monthly)", amount: 3_900 },
+    { id: newId(), date: addDays(today, -28), category: "platform_subscription", description: "Charting platform (monthly)", amount: 9_900 },
+    { id: newId(), date: addDays(today, -28), category: "market_data", description: "CME bundle (monthly)", amount: 3_900 },
   ];
 }

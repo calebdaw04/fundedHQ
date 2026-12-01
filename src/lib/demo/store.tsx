@@ -3,8 +3,11 @@
 import * as React from "react";
 import { compareDates, type Cents, type DayRecord, type IsoDate } from "@/lib/engine";
 import { localToday } from "@/lib/utils";
-import { createDemoAccounts, createDemoExpenses, newId, type DemoExpense } from "./data";
-import { deriveAccount, type Account, type DerivedAccount } from "./model";
+import { createDemoAccounts, createDemoExpenses, newId } from "./data";
+import { deriveAccount, type Account, type DerivedAccount, type Expense } from "./model";
+import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "@/lib/workspace/context";
+import type { AccountDraft } from "@/lib/validation/account";
+import type { ActionResult } from "@/lib/validation/result";
 
 /**
  * In-memory demo workspace. Nothing here is persisted or sent anywhere, so
@@ -13,11 +16,12 @@ import { deriveAccount, type Account, type DerivedAccount } from "./model";
 interface DemoState {
   today: IsoDate;
   accounts: Account[];
-  expenses: DemoExpense[];
+  expenses: Expense[];
 }
 
 type Action =
   | { type: "add"; template: Omit<Account, "id" | "updatedAt">; count: number }
+  | { type: "update"; id: string; template: Omit<Account, "id" | "updatedAt"> }
   | { type: "logDay"; id: string; date: IsoDate; netPnl: Cents }
   | { type: "setBalance"; id: string; date: IsoDate; balance: Cents; currentBalance: Cents }
   | { type: "recordPayout"; id: string; date: IsoDate; grossAmount: Cents; netReceived: Cents | null }
@@ -53,6 +57,17 @@ function reducer(state: DemoState, action: Action): DemoState {
       }));
       return { ...state, accounts: [...state.accounts, ...created] };
     }
+    case "update":
+      // Keep the account's history; replace its details and rules.
+      return map(action.id, (a) => ({
+        ...a,
+        ...action.template,
+        ledger: { ...a.ledger, startingBalance: action.template.ledger.startingBalance },
+        feesPaid: a.feesPaid,
+        failed: a.failed,
+        archived: a.archived,
+        dataSource: a.dataSource,
+      }));
     case "logDay":
       return map(action.id, (a) => ({ ...a, dataSource: "manual", ledger: { ...a.ledger, days: upsertDay(a.ledger.days, action.date, action.netPnl) } }));
     case "setBalance": {
@@ -107,13 +122,40 @@ interface DemoContextValue {
   today: IsoDate;
   accounts: Account[];
   derived: DerivedAccount[];
-  expenses: DemoExpense[];
+  expenses: Expense[];
   dispatch: React.Dispatch<Action>;
 }
 
 const DemoContext = React.createContext<DemoContextValue | null>(null);
 
-export function DemoProvider({ children }: { children: React.ReactNode }) {
+const OK: ActionResult = { ok: true };
+
+/** Turn a validated draft into an in-memory demo account template. */
+function draftToTemplate(draft: AccountDraft): Omit<Account, "id" | "updatedAt"> {
+  return {
+    nickname: draft.nickname,
+    identifier: draft.identifier,
+    firm: draft.firm,
+    plan: draft.plan,
+    type: draft.type,
+    platform: draft.platform,
+    purchaseDate: draft.purchaseDate ?? "",
+    activationDate: draft.activationDate,
+    accountSize: draft.accountSize,
+    ledger: { startingBalance: draft.startingBalance, days: [], payouts: [] },
+    drawdownRules: draft.drawdownRules,
+    payoutRules: draft.payoutRules,
+    profitTarget: draft.profitTarget,
+    minTradingDaysToPass: draft.minTradingDaysToPass,
+    feesPaid: draft.feesPaid,
+    failed: false,
+    archived: false,
+    notes: draft.notes,
+    dataSource: "manual",
+  };
+}
+
+export function DemoProvider({ children, basePath = "/demo" }: { children: React.ReactNode; basePath?: string }) {
   // Data depends on today's date, so it is created on the client after mount
   // to avoid a server/client mismatch.
   const [state, dispatch] = React.useReducer(
@@ -130,6 +172,30 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     [state],
   );
 
+  const derivedRef = React.useRef(derived);
+  React.useEffect(() => {
+    derivedRef.current = derived;
+  }, [derived]);
+
+  const actions: WorkspaceActions = React.useMemo(
+    () => ({
+      addAccounts: async (draft, count) => (dispatch({ type: "add", template: draftToTemplate(draft), count }), OK),
+      updateAccount: async (id, draft) => (dispatch({ type: "update", id, template: draftToTemplate(draft) }), OK),
+      logDay: async (id, date, netPnl) => (dispatch({ type: "logDay", id, date, netPnl }), OK),
+      setBalance: async (id, date, balance) => {
+        const current = derivedRef.current.find((d) => d.account.id === id)?.drawdown.balance ?? balance;
+        dispatch({ type: "setBalance", id, date, balance, currentBalance: current });
+        return OK;
+      },
+      recordPayout: async (id, p) => (dispatch({ type: "recordPayout", id, date: p.date, grossAmount: p.grossAmount, netReceived: p.netReceived }), OK),
+      duplicate: async (id) => (dispatch({ type: "duplicate", id }), OK),
+      setArchived: async (id, archived) => (dispatch({ type: "archive", id, archived }), OK),
+      setBreached: async (id, failed) => (dispatch({ type: "markFailed", id, failed }), OK),
+      remove: async (id) => (dispatch({ type: "remove", id }), OK),
+    }),
+    [],
+  );
+
   const value: DemoContextValue = {
     ready: state !== null,
     today: state?.today ?? "",
@@ -138,7 +204,21 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     expenses: state?.expenses ?? [],
     dispatch: dispatch as React.Dispatch<Action>,
   };
-  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+  const workspace: Workspace = {
+    mode: "demo",
+    ready: value.ready,
+    today: value.today,
+    accounts: value.accounts,
+    derived,
+    expenses: value.expenses,
+    basePath,
+    actions,
+  };
+  return (
+    <DemoContext.Provider value={value}>
+      <WorkspaceProvider value={workspace}>{children}</WorkspaceProvider>
+    </DemoContext.Provider>
+  );
 }
 
 export function useDemo(): DemoContextValue {
