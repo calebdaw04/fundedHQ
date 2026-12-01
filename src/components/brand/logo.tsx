@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
+/**
+ * FundedHQ mark: an "H" whose crossbar is a rising green trend line —
+ * headquarters for every account, pointed upward.
+ */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={cn("size-6", className)} aria-hidden>
-      <rect x="1" y="1" width="22" height="22" rx="5" fill="#11151D" stroke="#252B36" />
-      <path d="M6 16.5 10 12l3 2.5 5-6" fill="none" stroke="#34D399" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="18" cy="8.5" r="1.6" fill="#34D399" />
+    <svg viewBox="0 0 32 32" className={cn("size-6", className)} aria-hidden>
+      <rect x="1" y="1" width="30" height="30" rx="7" fill="#11151D" stroke="#252B36" strokeWidth="1.25" />
+      <rect x="8" y="7.5" width="3.6" height="17" rx="1.8" fill="#F8FAFC" />
+      <rect x="20.4" y="7.5" width="3.6" height="17" rx="1.8" fill="#F8FAFC" />
+      <path d="M11.6 18.6 20.4 13.4" stroke="#34D399" strokeWidth="3.2" strokeLinecap="round" />
     </svg>
   );
 }

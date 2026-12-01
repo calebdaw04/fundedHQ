@@ -20,8 +20,16 @@ export default function OpengraphImage() {
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", fontSize: 36, fontWeight: 600 }}>
-          Funded<span style={{ color: "#34D399" }}>HQ</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 40, fontWeight: 600 }}>
+          <svg width="64" height="64" viewBox="0 0 32 32">
+            <rect x="1" y="1" width="30" height="30" rx="7" fill="#11151D" stroke="#252B36" strokeWidth="1.25" />
+            <rect x="8" y="7.5" width="3.6" height="17" rx="1.8" fill="#F8FAFC" />
+            <rect x="20.4" y="7.5" width="3.6" height="17" rx="1.8" fill="#F8FAFC" />
+            <path d="M11.6 18.6 20.4 13.4" stroke="#34D399" strokeWidth="3.2" strokeLinecap="round" />
+          </svg>
+          <div style={{ display: "flex" }}>
+            Funded<span style={{ color: "#34D399" }}>HQ</span>
+          </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 68, fontWeight: 600, lineHeight: 1.05, letterSpacing: -1.5 }}>
