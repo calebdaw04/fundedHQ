@@ -23,7 +23,7 @@ import { Card, Field, Input, Select } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { AccountStatusBadge, AccountTypeBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { shortDate } from "@/lib/utils";
-import { FIRM_NOTES, FIRM_OPTIONS } from "@/lib/site";
+import { accountTypesForFirm, FIRM_NOTES, FIRM_OPTIONS } from "@/lib/site";
 
 type Modal =
   | { kind: "add" }
@@ -221,7 +221,10 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
     setHardDaily(Boolean(FIRM_NOTES[f]?.dailyLossHardBreach));
     const fs = splitsForFirm(f);
     setSplitChoice(fs ? String(fs.defaultPlan) : CUSTOM_SPLIT);
+    // Keep the account type valid for the new firm (e.g. MFFU has no live accounts).
+    if (!accountTypesForFirm(f).includes(type)) setType("evaluation");
   };
+  const allowedTypes = accountTypesForFirm(firmChoice === OTHER_FIRM ? "" : firmChoice);
   const chosenSchedule: SplitSchedule | null =
     splitChoice === CUSTOM_SPLIT
       ? (() => {
@@ -304,7 +307,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
           <Field label="Account identifier" hint="Numbered automatically when adding several"><Input name="identifier" placeholder="Optional" /></Field>
           <Field label="Account type">
             <Select name="type" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
-              {(Object.keys(TYPE_LABEL) as AccountType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+              {allowedTypes.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
             </Select>
           </Field>
           <Field label="Trading platform"><Input name="platform" placeholder="Optional" /></Field>

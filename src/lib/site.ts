@@ -44,6 +44,21 @@ export const FIRM_OPTIONS: string[] = [
   "Tradeify",
 ];
 
+import type { AccountType } from "@/lib/engine";
+
+/**
+ * Account types a firm offers, when it doesn't offer all three. Firms not listed
+ * allow evaluation, simulated funded and live funded.
+ */
+export const FIRM_ACCOUNT_TYPES: Record<string, AccountType[]> = {
+  "My Funded Futures": ["evaluation", "sim_funded"],
+};
+
+const ALL_TYPES: AccountType[] = ["evaluation", "sim_funded", "live_funded"];
+export function accountTypesForFirm(firm: string): AccountType[] {
+  return FIRM_ACCOUNT_TYPES[firm] ?? ALL_TYPES;
+}
+
 export interface FirmNote {
   text: string;
   /** Where the rule came from. */

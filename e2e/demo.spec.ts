@@ -61,6 +61,17 @@ test.describe("demo workspace", () => {
     await expect(page.getByText("TPT 50K eval")).toBeVisible();
   });
 
+  test("My Funded Futures offers only evaluation and funded account types", async ({ page }) => {
+    await page.goto("/demo/accounts");
+    await page.getByRole("button", { name: "Add accounts" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Prop firm").selectOption("My Funded Futures");
+    const types = dialog.getByLabel("Account type");
+    await expect(types.locator("option")).toHaveText(["Evaluation", "Simulated funded"]);
+    await dialog.getByLabel("Prop firm").selectOption("Topstep");
+    await expect(types.locator("option", { hasText: "Live funded" })).toHaveCount(1);
+  });
+
   test("firm filter lists the added firms", async ({ page }) => {
     await page.goto("/demo");
     const filter = page.getByLabel("Filter by firm");
