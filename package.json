@@ -2,7 +2,7 @@
   "name": "fundedhq",
   "version": "0.1.0",
   "private": true,
-  "description": "FundedHQ — prop firm account management for futures day traders.",
+  "description": "FundedHQ \u2014 prop firm account management for futures day traders.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -43,8 +43,7 @@
     "eslint-config-next": "^16.0.0",
     "tailwindcss": "^4.1.14",
     "typescript": "^5.9.3",
-    "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.9.0"
