@@ -102,7 +102,7 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
                 <tr key={d.account.id} className={d.account.archived || d.breached ? "opacity-60" : undefined}>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 font-medium">{d.account.nickname}<AccountTypeBadge type={d.account.type} /></div>
-                    <div className="text-[11px] text-subtle">{d.account.firm} · {d.account.identifier}</div>
+                    <div className="text-[11px] text-subtle">{[d.account.firm, d.account.plan, d.account.identifier].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td className="px-3 py-3 text-muted">{TYPE_LABEL[d.account.type]}</td>
                   <td className="num px-3 py-3 text-right">{formatCents(d.account.accountSize, { whole: true })}</td>
