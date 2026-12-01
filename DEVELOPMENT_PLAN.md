@@ -9,7 +9,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | Milestone | Scope | Status |
 |---|---|---|
 | 1 | Project setup, design system, landing page, navigation, interactive demo | **Done** — built and checked locally by the owner |
-| 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — needs a local build and a Supabase project to try end to end |
+| 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests | **Engine and tests done** (pulled forward); rules admin UI pending |
 | 4 | Trading calendar, expenses, analytics, CSV imports | Not started |
 | 5 | Stripe billing, entitlements, notifications | Not started |
@@ -88,7 +88,8 @@ How this session was checked (still no npm registry here):
 | Unit tests (engine, payout form, mappers, validation) | **Passed** through a Vitest stand-in with zod 4 (two engine assertions use `expect.arrayContaining`, which the stand-in lacks; they passed in the owner's real run) |
 | Type check against stand-in types; syntax check of all files | **Passed** |
 | Demo screens rendered in headless Chrome | **Passed**, no runtime errors |
-| `npm run check`, `npm run build`, Playwright, sign-up against a real Supabase project | **Not run here** — owner to run locally |
+| `npm run check` (lint, types, Vitest) and `npm run build` | **Passed** on the owner's Mac after three small fixes (lint, a deep Supabase type, the Vitest `@` alias) |
+| Playwright, sign-up against a real Supabase project | **Not run yet** |
 
 Known limitations:
 - Plan limits (free tier account caps) are not enforced yet; entitlements arrive with billing in Milestone 5.
