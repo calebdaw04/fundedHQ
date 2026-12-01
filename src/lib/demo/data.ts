@@ -173,7 +173,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 2_500_000,
       ledger: { startingBalance: 2_500_000, days: tptDays, payouts: [] },
       drawdownRules: trailing(150_000, 2_500_000),
-      payoutRules: illustrativePayout({ profitSplitBps: 8_000, requiredWinningDays: "none", requiredTradingDays: "none", consistency: "none", safetyBuffer: 150_000, minPayout: 25_000 }),
+      payoutRules: illustrativePayout({ profitSplitBps: 8_000, requiredWinningDays: "none", requiredTradingDays: "none", consistency: "none", safetyBuffer: 50_000, minPayout: 25_000 }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 28_000,

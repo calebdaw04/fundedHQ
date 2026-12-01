@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { site } from "@/lib/site";
 
-const groups = [
+const groups: { title: string; links: [label: string, href: string][] }[] = [
   { title: "Product", links: [["Features", "/#features"], ["Supported firms", "/#firms"], ["Pricing", "/#pricing"], ["Demo", "/demo"]] },
   { title: "Company", links: [["FAQ", "/#faq"], ["Log in", "/login"], ["Get started", "/signup"]] },
   { title: "Legal", links: [["Privacy policy", "/privacy"], ["Terms of service", "/terms"], ["Risk disclaimer", "/disclaimer"]] },
-] as const;
+];
 
 export function SiteFooter() {
   return (

@@ -1,0 +1,155 @@
+"use client";
+
+import * as React from "react";
+import { Check, X, AlertTriangle } from "lucide-react";
+import { useDemo } from "@/lib/demo/store";
+import { formatBps, formatCents, parseMoneyToCents, PAYOUT_DISCLAIMER, simulateWithdrawal, type WithdrawalScenario } from "@/lib/engine";
+import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
+import { Kpi, PageHeader, EmptyState } from "@/components/app/page-header";
+import { PayoutBadge, Pnl } from "@/components/app/status";
+import { cn, shortDate } from "@/lib/utils";
+
+export default function PayoutsPage() {
+  const { ready, derived, today } = useDemo();
+  const funded = derived.filter((d) => d.payout && !d.account.archived && !d.account.failed);
+  const eligible = funded.filter((d) => d.payout!.status === "eligible_estimate");
+  const unverifiable = funded.filter((d) => d.payout!.status === "unable_to_verify");
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Payout Center" description={PAYOUT_DISCLAIMER} />
+      {!ready ? <div className="h-72 animate-pulse rounded-lg bg-card" /> : funded.length === 0 ? (
+        <EmptyState title="No funded accounts" body="Payout tracking applies to simulated and live funded accounts." />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
+            <Kpi label="Estimated eligible accounts" value={<span className="num">{eligible.length}</span>} />
+            <Kpi label="Not yet eligible" value={<span className="num">{funded.length - eligible.length - unverifiable.length}</span>} />
+            <Kpi label="Unable to verify" value={<span className={cn("num", unverifiable.length && "text-warn")}>{unverifiable.length}</span>} sub="Missing rules or data" />
+            <Kpi tone="cash" label="Estimated payout · your share" value={<span className="num">{formatCents(eligible.reduce((s, d) => s + (d.payout!.estimatedTraderShare ?? 0), 0), { whole: true })}</span>} sub="Estimate, before firm approval" />
+          </div>
+
+          <ScenarioCalculator />
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            {funded.map((d) => {
+              const p = d.payout!;
+              return (
+                <Card key={d.account.id}>
+                  <CardHeader>
+                    <div>
+                      <CardTitle>{d.account.nickname}</CardTitle>
+                      <p className="mt-0.5 text-[11px] text-subtle">{d.account.firm} · {d.account.identifier}</p>
+                    </div>
+                    <PayoutBadge status={p.status} />
+                  </CardHeader>
+                  <CardBody className="space-y-4">
+                    {p.status === "unable_to_verify" ? (
+                      <div className="rounded-md border border-warn/30 bg-warn/10 p-3 text-sm text-warn">
+                        <div className="flex items-center gap-2 font-medium"><AlertTriangle className="size-4" /> Unable to verify eligibility</div>
+                        <p className="mt-1 text-warn/90">Missing: {p.missing.join(", ")}. Add these rules to the account to get an estimate.</p>
+                      </div>
+                    ) : null}
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+                      <Stat label="Balance" value={formatCents(p.balance)} />
+                      <Stat label="Required balance" value={p.requiredBalance === null ? "Unknown" : formatCents(p.requiredBalance)} hint={p.safetyBuffer !== null ? `Includes ${formatCents(p.safetyBuffer, { whole: true })} buffer` : undefined} />
+                      <Stat label="Withdrawable now" value={formatCents(p.maxWithdrawableNow)} hint={p.estimatedTraderShare !== null ? `${formatCents(p.estimatedTraderShare)} your share` : undefined} />
+                      <Stat label="Minimum payout" value={p.minPayout === null ? "Unknown" : formatCents(p.minPayout, { whole: true })} />
+                      <Stat label="Maximum payout" value={p.maxPayout === null ? (d.account.payoutRules?.maxPayout === "none" ? "No cap" : "Unknown") : formatCents(p.maxPayout, { whole: true })} />
+                      <Stat label="Earliest estimated date" value={p.earliestEstimatedDate ? shortDate(p.earliestEstimatedDate) : "—"} hint="Assumes each remaining day qualifies" />
+                      <Stat label="Trading days left" value={p.tradingDaysRemaining === null ? "Unknown" : String(p.tradingDaysRemaining)} />
+                      <Stat label="Winning days left" value={p.winningDaysRemaining === null ? "Unknown" : String(p.winningDaysRemaining)} />
+                      <Stat label="Consistency" value={p.consistency ? (p.consistency.percentageBps === null ? "n/a" : formatBps(p.consistency.percentageBps)) : "No rule"} hint={p.consistency ? `Limit ${formatBps(p.consistency.thresholdBps, 0)}` : undefined} />
+                    </dl>
+                    {p.postWithdrawal ? (
+                      <div className="rounded-md border border-line bg-bg-2 p-3 text-xs text-muted">
+                        After withdrawing {formatCents(p.maxWithdrawableNow)}: balance <span className="num text-fg">{formatCents(p.postWithdrawal.balance)}</span>, threshold{" "}
+                        <span className="num text-fg">{formatCents(p.postWithdrawal.failureThreshold)}</span>, cushion{" "}
+                        <span className={cn("num", p.postWithdrawal.remainingCushion <= 0 ? "text-loss" : "text-fg")}>{formatCents(p.postWithdrawal.remainingCushion)}</span>.
+                      </div>
+                    ) : null}
+                    <ul className="divide-y divide-line rounded-md border border-line">
+                      {p.checks.map((c) => (
+                        <li key={c.key} className="flex items-start gap-2.5 px-3 py-2 text-sm">
+                          {c.met ? <Check className="mt-0.5 size-4 text-accent" aria-label="Met" /> : <X className="mt-0.5 size-4 text-loss" aria-label="Not met" />}
+                          <span className="flex-1">{c.label}</span>
+                          <span className="text-right text-xs text-muted">{c.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-[11px] text-subtle">
+                      Rule values: illustrative demo template, unverified. Cash received so far: {formatCents(d.cashReceived, { whole: true })} · P&amp;L on account <Pnl cents={d.accountPnl} />. Today {shortDate(today)}.
+                    </p>
+                  </CardBody>
+                </Card>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div>
+      <dt className="text-[11px] text-subtle">{label}</dt>
+      <dd className="num mt-0.5 font-medium">{value}</dd>
+      {hint ? <dd className="text-[11px] text-subtle">{hint}</dd> : null}
+    </div>
+  );
+}
+
+function ScenarioCalculator() {
+  const { derived, today } = useDemo();
+  const funded = derived.filter((d) => d.payout && !d.account.archived && !d.account.failed);
+  const [id, setId] = React.useState(funded[0]?.account.id ?? "");
+  const [amount, setAmount] = React.useState("1000");
+  const d = funded.find((x) => x.account.id === id) ?? funded[0];
+
+  let scenario: WithdrawalScenario | null = null;
+  let error: string | null = null;
+  const cents = parseMoneyToCents(amount);
+  if (d) {
+    if (cents === null || cents <= 0) error = "Enter a withdrawal amount above zero.";
+    else {
+      try {
+        scenario = simulateWithdrawal({ ledger: d.account.ledger, drawdownRules: d.account.drawdownRules, payoutRules: d.account.payoutRules, today }, cents);
+      } catch (e) {
+        error = e instanceof Error ? e.message : "Could not calculate this scenario.";
+      }
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>Payout scenario calculator</CardTitle><span className="text-xs text-subtle">Hypothetical · not saved</span></CardHeader>
+      <CardBody className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="grid gap-3">
+          <Field label="Account">
+            <Select value={d?.account.id ?? ""} onChange={(e) => setId(e.target.value)}>
+              {funded.map((x) => <option key={x.account.id} value={x.account.id}>{x.account.nickname}</option>)}
+            </Select>
+          </Field>
+          <Field label="Hypothetical withdrawal ($)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        </div>
+        <div aria-live="polite">
+          {error ? <p className="text-sm text-loss">{error}</p> : scenario && d ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4">
+                <Kpi label="Balance after" value={<span className="num text-base">{formatCents(scenario.balanceAfter)}</span>} />
+                <Kpi label="Threshold after" value={<span className="num text-base">{formatCents(scenario.failureThresholdAfter)}</span>} />
+                <Kpi label="Cushion after" value={<span className={cn("num text-base", scenario.remainingCushionAfter <= 0 && "text-loss")}>{formatCents(scenario.remainingCushionAfter)}</span>} sub={`Now ${formatCents(d.drawdown.remainingCushion)}`} />
+                <Kpi label="Your share" value={<span className="num text-base">{scenario.traderShare === null ? "Unknown" : formatCents(scenario.traderShare)}</span>} />
+              </div>
+              {scenario.warnings.length ? (
+                <ul className="space-y-1 text-sm text-warn">{scenario.warnings.map((w) => <li key={w} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{w}</li>)}</ul>
+              ) : <p className="text-sm text-accent">Within the account’s recorded payout limits.</p>}
+            </div>
+          ) : null}
+        </div>
+      </CardBody>
+    </Card>
+  );
+}

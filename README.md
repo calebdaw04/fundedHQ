@@ -1,0 +1,114 @@
+# FundedOS
+
+**Manage every account. Master every rule.**
+
+FundedOS is a prop firm account management platform for futures day traders: every evaluation and funded account in one place, with drawdown monitoring, payout eligibility estimates, consistency tracking and real trading-business profitability.
+
+> Status: Milestone 1 (landing page and interactive demo) and the calculation engine are built. Accounts, billing and the other sections are in progress. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
+
+## Tech stack
+
+Next.js (App Router) · TypeScript (strict) · Tailwind CSS v4 · shadcn-style UI on Radix · Lucide · Framer Motion · Recharts · Supabase (Postgres + Auth) · Stripe · Resend · Zod · Vitest · Playwright · Vercel-compatible.
+
+## Getting started
+
+Requirements: Node.js 20.9 or newer, npm.
+
+```bash
+npm install
+cp .env.example .env.local   # optional for Milestone 1; required from Milestone 2
+npm run dev                  # http://localhost:3000
+```
+
+- `/` — landing page
+- `/demo` — interactive demo with fictional accounts (no sign-up, nothing saved)
+
+### First run checklist
+
+This code was written in an environment without npm registry access, so it has not yet been installed or built with real dependencies. On your first run:
+
+```bash
+npm install
+npm run check        # ESLint + TypeScript + Vitest
+npm run build
+npx playwright install && npm run test:e2e
+```
+
+If `npm install` can't find a package version, run `npx npm-check-updates -u && npm install`. Please report anything that fails.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run lint` | ESLint (Next.js core web vitals + TypeScript rules) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Vitest unit tests (calculation engine) |
+| `npm run test:e2e` | Playwright end-to-end tests (desktop and mobile) |
+| `npm run check` | Lint, type check and unit tests |
+
+## Project structure
+
+```
+src/
+  app/                  Routes: landing, legal pages, /demo workspace, SEO files
+  components/
+    ui/                 Buttons, cards, inputs, dialog, badges, meters
+    marketing/          Landing page sections, header, footer
+    app/                Workspace sidebar, KPIs, charts, status badges
+  lib/
+    engine/             Pure calculation engine (no React, integer cents) + tests
+    demo/               Fictional demo data, in-memory store, portfolio metrics
+    site.ts             Firms, plans, FAQ copy
+e2e/                    Playwright specs
+supabase/migrations/    Database migrations (Milestone 2)
+```
+
+## The calculation engine
+
+All money is integer cents (`Cents`); percentages are basis points (`10_000` = 100%). Nothing in the engine uses floating-point dollars.
+
+- **Drawdown** — static, end-of-day trailing, intraday trailing; trailing stop levels; balance or equity basis; daily loss limit; withdrawals; configurable warning levels. Results are flagged as estimates when intraday or equity data is missing.
+- **Payouts** — a rule value of `null` means *unknown* and produces “Unable to verify eligibility”; `"none"` means the firm confirmed there is no such rule. Every result includes the disclaimer that the firm decides approval.
+- **Consistency** — largest qualifying profitable day ÷ net profit, with exact boundaries and correct handling of zero or negative net profit.
+- **Position risk** — CME tick specifications for NQ, MNQ, ES, MES, YM, MYM, RTY, M2K, GC, MGC, CL, MCL. Stop orders never guarantee a maximum loss.
+- **Rule versions** — accounts resolve to the rule version for their firm, plan, type and purchase date, and historical accounts keep their version unless migrated.
+
+Firm rules are never hardcoded or invented. Templates record their official source and last verification date and stay *unverified* until checked.
+
+## Environment variables
+
+See [`.env.example`](./.env.example). Highlights:
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — browser-safe.
+- `SUPABASE_SERVICE_ROLE_KEY` — **server only**; never prefix with `NEXT_PUBLIC_`.
+- `STRIPE_*` — use **test mode** keys during development.
+- `RESEND_API_KEY`, `EMAIL_FROM` — transactional email.
+
+## Database setup (Milestone 2)
+
+1. Create a Supabase project (or run `supabase start` locally with the Supabase CLI).
+2. Apply migrations: `supabase db push` (or `supabase migration up` locally).
+3. Enable email confirmations under Authentication → Providers → Email. Optionally enable Google and set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+
+## Stripe setup (Milestone 5)
+
+1. In test mode, create products **Pro** ($29.99/month) and **Elite** ($59.99/month) and copy their price IDs into `STRIPE_PRICE_PRO_MONTHLY` and `STRIPE_PRICE_ELITE_MONTHLY`.
+2. Forward webhooks locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook` and set `STRIPE_WEBHOOK_SECRET`.
+3. Enable the customer billing portal in the Stripe dashboard.
+
+## Deployment
+
+Vercel-compatible. Add the environment variables in the project settings and deploy from `main`. Do not enable live Stripe keys or connect real trading accounts without explicit sign-off.
+
+## Principles
+
+- Estimates are always labelled as estimates; the prop firm decides outcomes.
+- Simulated balances are never presented as the trader’s capital; cash payouts and fees are tracked separately.
+- No fabricated testimonials, customer counts, partnerships, integrations or firm rules.
+- No scraping, and no collection of brokerage or prop firm passwords.
+
+## Disclaimer
+
+FundedOS is not a broker and does not provide investment, trading, tax or legal advice. Futures trading involves substantial risk of loss.
