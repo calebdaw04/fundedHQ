@@ -282,7 +282,13 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
         {firmNote ? (
           <div className="rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
             <span className="font-medium">{firmChoice}:</span> {firmNote.text}
-            <div className="mt-0.5 text-warn/80">{firmNote.source}</div>
+            <div className="mt-0.5 text-warn/80">
+              Source:{" "}
+              {firmNote.sourceUrl ? (
+                <a href={firmNote.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{firmNote.source}</a>
+              ) : firmNote.source}
+              {firmNote.verifiedOn ? ` · checked ${firmNote.verifiedOn}` : ""}
+            </div>
           </div>
         ) : null}
         {type === "evaluation" ? (

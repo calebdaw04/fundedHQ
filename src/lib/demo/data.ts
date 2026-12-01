@@ -213,8 +213,9 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       activationDate: null,
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: fixedSeries(today, [35_000, -42_000, 28_000, 51_000, -18_000]), payouts: [] },
-      // Daily loss limit is a hard breach at this firm (owner's note; confirm with the firm).
-      drawdownRules: { ...trailing(200_000, 5_000_000, 100_000), dailyLossHardBreach: true },
+      // One Step Flex 50K per Alpha Funded's help center (checked 2026-12-01): 5% EOD max loss
+      // locking at the starting balance, 3% daily loss limit, and reaching it is a hard breach.
+      drawdownRules: { ...trailing(250_000, 5_000_000, 150_000), dailyLossHardBreach: true },
       payoutRules: null,
       profitTarget: 300_000,
       minTradingDaysToPass: 5,

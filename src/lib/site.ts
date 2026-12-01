@@ -46,8 +46,11 @@ export const FIRM_OPTIONS: string[] = [
 
 export interface FirmNote {
   text: string;
-  /** Where the rule came from. User-supplied notes still need checking against official rules. */
+  /** Where the rule came from. */
   source: string;
+  sourceUrl?: string;
+  /** Date the note was last checked against the source (YYYY-MM-DD). */
+  verifiedOn?: string;
   /** Pre-select "daily loss limit is a hard breach" for new accounts at this firm. */
   dailyLossHardBreach?: boolean;
 }
@@ -55,8 +58,11 @@ export interface FirmNote {
 /** Firm-specific notes shown when adding or reviewing accounts. */
 export const FIRM_NOTES: Record<string, FirmNote> = {
   "Alpha Funded": {
-    text: "Hitting the daily loss limit is a hard breach: the account fails, not just locks for the day.",
-    source: "Noted by the FundedHQ owner. Confirm against Alpha Funded’s current official rules.",
+    text:
+      "Reaching the daily loss limit is a hard breach: the account is blown, not just locked for the day. On a $50K account with a $1,500 limit, a $1,500 loss blows it; a $1,480 loss does not. Applies to futures programs that have a daily loss limit (the Live program has none). Alpha Funded doesn’t say whether it is measured intraday, so FundedHQ checks logged end-of-day P&L.",
+    source: "Alpha Funded help center, futures program rules",
+    sourceUrl: "https://faq.alphafunded.com/en/articles/17755959-futures-instant-flex",
+    verifiedOn: "2026-12-01",
     dailyLossHardBreach: true,
   },
 };

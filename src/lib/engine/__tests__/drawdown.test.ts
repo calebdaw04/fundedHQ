@@ -181,6 +181,15 @@ describe("hard daily loss breach", () => {
     expect(r.notes.some((n) => n.includes("hard breach"))).toBe(true);
   });
 
+  it("matches Alpha Funded's example: reaching $1,500 blows the account, $1,480 does not", () => {
+    const rules = { ...STATIC_2500, dailyLossLimit: 150_000, dailyLossHardBreach: true };
+    expect(computeDrawdown(ledger({ pnls: [-150_000] }), rules, { today }).dailyLossBreachDate).toBe("2026-11-02");
+    expect(computeDrawdown(ledger({ pnls: [-150_001] }), rules, { today }).dailyLossBreachDate).toBe("2026-11-02");
+    const survived = computeDrawdown(ledger({ pnls: [-148_000] }), rules, { today });
+    expect(survived.dailyLossBreachDate).toBeNull();
+    expect(survived.overallStatus).not.toBe("potential_breach");
+  });
+
   it("ignores the hard-breach flag when there is no daily limit", () => {
     const r = computeDrawdown(ledger({ pnls: [-200_000] }), { ...STATIC_2500, dailyLossHardBreach: true }, { today });
     expect(r.dailyLossBreachDate).toBeNull();
