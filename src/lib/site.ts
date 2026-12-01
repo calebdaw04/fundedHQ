@@ -1,0 +1,108 @@
+export const site = {
+  name: "FundedOS",
+  slogan: "Manage every account. Master every rule.",
+  description:
+    "Track funded and evaluation accounts across prop firms, monitor drawdowns, estimate payout eligibility and run your trading business from one dashboard.",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+};
+
+export type IntegrationStatus = "not_available" | "planned" | "verified";
+
+export interface FirmListing {
+  name: string;
+  /** Manual tracking works for any firm today. */
+  manualTracking: true;
+  /** Rule templates are planned and remain unverified until checked against official sources. */
+  ruleTemplate: "planned_unverified";
+  automaticIntegration: IntegrationStatus;
+}
+
+/**
+ * Firms with planned rule templates. FundedOS has no partnership with any of
+ * them and no automatic integration is live yet.
+ */
+export const firms: FirmListing[] = [
+  { name: "Apex Trader Funding", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+  { name: "Tradeify", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+  { name: "My Funded Futures", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+  { name: "Take Profit Trader", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+  { name: "Topstep", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+  { name: "Alpha Futures", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+  { name: "FundedNext Futures", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
+];
+
+export interface Plan {
+  id: "free" | "pro" | "elite";
+  name: string;
+  priceMonthly: number;
+  blurb: string;
+  accountLimit: string;
+  features: string[];
+  /** Listed but not yet available — shown as "coming later", never as working. */
+  upcoming?: string[];
+  highlighted?: boolean;
+}
+
+export const plans: Plan[] = [
+  {
+    id: "free",
+    name: "Free",
+    priceMonthly: 0,
+    blurb: "For traders with one or two accounts.",
+    accountLimit: "Up to 2 accounts",
+    features: ["Basic account dashboard", "Manual account updates", "Basic drawdown tracking"],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    priceMonthly: 29.99,
+    blurb: "For active traders running a stack of accounts.",
+    accountLimit: "Up to 20 accounts",
+    features: [
+      "Advanced drawdown calculations",
+      "Payout calculator",
+      "Consistency tracker",
+      "Trading calendar",
+      "Expense tracking",
+      "CSV import and export",
+      "Notifications",
+    ],
+    highlighted: true,
+  },
+  {
+    id: "elite",
+    name: "Elite",
+    priceMonthly: 59.99,
+    blurb: "For traders managing accounts at scale.",
+    accountLimit: "Unlimited accounts (fair-use limits apply)",
+    features: ["Everything in Pro", "Bulk account management", "Advanced analytics", "Portfolio reporting"],
+    upcoming: ["Verified platform integrations, when available"],
+  },
+];
+
+export const faqs: { q: string; a: string }[] = [
+  {
+    q: "Does FundedOS connect to my prop firm or trading platform automatically?",
+    a: "Not yet. Today you add accounts manually or import CSV exports from your trading platform. Automatic connections will only be added where an official API, your authorization and the platform's terms allow it. We will never ask for your brokerage password.",
+  },
+  {
+    q: "Are the payout and drawdown numbers official?",
+    a: "No. FundedOS calculates estimates from the rules and data you have on record. Your prop firm's own systems and official rules always decide pass, fail and payout outcomes.",
+  },
+  {
+    q: "Where do the firm rules come from?",
+    a: "Each rule version records its official source and the date it was last verified. Until a template has been checked against official documentation it is marked unverified, and you confirm or edit the values for your own accounts.",
+  },
+  {
+    q: "Is FundedOS affiliated with any prop firm?",
+    a: "No. FundedOS is independent and has no partnership with the firms listed. Firm names are used only to identify the accounts you track.",
+  },
+  {
+    q: "Is my account balance my money?",
+    a: "Usually not. Evaluation and simulated funded balances are notional. FundedOS keeps them separate from the cash payouts you actually receive and the fees you actually pay.",
+  },
+  {
+    q: "Can I cancel any time?",
+    a: "Yes. Paid plans are monthly and can be cancelled from the billing portal. Your data can be exported or deleted at any time.",
+  },
+];

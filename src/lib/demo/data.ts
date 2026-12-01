@@ -1,0 +1,216 @@
+import { addDays, isWeekday, type Cents, type DayRecord, type DrawdownRuleSet, type IsoDate, type PayoutRuleSet } from "@/lib/engine";
+import type { Account } from "./model";
+
+/**
+ * Fictional demo accounts. Firm names identify the kind of account only; every
+ * rule value below is ILLUSTRATIVE and is not any firm's actual rule.
+ */
+export const DEMO_RULES_NOTICE = "Demo rule values are illustrative and are not any prop firm's actual rules.";
+
+function rng(seed: number) {
+  let s = seed;
+  return () => (s = (s * 16_807) % 2_147_483_647) / 2_147_483_647;
+}
+
+function tradingDaysBack(today: IsoDate, n: number): IsoDate[] {
+  const out: IsoDate[] = [];
+  let d = today;
+  while (out.length < n) {
+    if (isWeekday(d)) out.unshift(d);
+    d = addDays(d, -1);
+  }
+  return out;
+}
+
+function series(today: IsoDate, n: number, seed: number, biasCents: number, volCents: number): DayRecord[] {
+  const r = rng(seed);
+  return tradingDaysBack(today, n).map((date) => {
+    const pnl = Math.round(((r() - 0.5) * volCents + biasCents) / 500) * 500;
+    const trades = 2 + Math.floor(r() * 6);
+    const winningTrades = pnl > 0 ? Math.ceil(trades * (0.5 + r() * 0.3)) : Math.floor(trades * r() * 0.4);
+    return { date, netPnl: pnl, trades, winningTrades: Math.min(trades, winningTrades), source: "demo" };
+  });
+}
+
+const trailing = (max: Cents, stopsAt: Cents | null, daily: Cents | null = null): DrawdownRuleSet => ({
+  method: "eod_trailing",
+  maxDrawdown: max,
+  trailingStopsAt: stopsAt,
+  dailyLossLimit: daily,
+  basis: "balance",
+  withdrawalResetsHighWater: false,
+});
+
+const illustrativePayout = (overrides: Partial<PayoutRuleSet> = {}): PayoutRuleSet => ({
+  profitSplitBps: 9_000,
+  minPayout: 50_000,
+  maxPayout: 200_000,
+  requiredTradingDays: 5,
+  requiredWinningDays: 5,
+  minWinningDayProfit: 5_000,
+  payoutFrequencyDays: "none",
+  consistency: { maxLargestDayBps: 3_000, period: "since_last_payout", qualifyingDayMinimum: 0 },
+  safetyBuffer: 10_000,
+  maxPayoutCount: "none",
+  countsResetAfterPayout: true,
+  ...overrides,
+});
+
+let counter = 0;
+export const newId = () => `demo-${Date.now().toString(36)}-${(counter++).toString(36)}`;
+
+function account(today: IsoDate, a: Omit<Account, "id" | "updatedAt" | "dataSource" | "archived" | "failed" | "notes"> & Partial<Account>): Account {
+  return { id: newId(), updatedAt: `${today}T00:00:00Z`, dataSource: "demo", archived: false, failed: false, notes: "", ...a };
+}
+
+export function createDemoAccounts(today: IsoDate): Account[] {
+  const apexDays = series(today, 24, 7, 9_000, 60_000);
+  const apexPayoutDate = apexDays[apexDays.length - 9]!.date;
+  const tptDays = series(today, 14, 21, 11_000, 50_000);
+  const mffDays = series(today, 18, 3, -9_000, 70_000);
+  const liveDays = series(today, 10, 11, 6_000, 40_000);
+
+  return [
+    account(today, {
+      nickname: "Apex PA #1",
+      identifier: "APX-50K-PA-0412",
+      firm: "Apex Trader Funding",
+      plan: "50K",
+      type: "sim_funded",
+      platform: "Rithmic",
+      purchaseDate: addDays(today, -70),
+      activationDate: addDays(today, -45),
+      accountSize: 5_000_000,
+      ledger: {
+        startingBalance: 5_000_000,
+        days: apexDays,
+        payouts: [{ id: newId(), date: apexPayoutDate, grossAmount: 100_000, netReceived: null, deductedFromBalance: true }],
+      },
+      drawdownRules: trailing(250_000, 5_010_000),
+      payoutRules: illustrativePayout(),
+      profitTarget: null,
+      minTradingDaysToPass: null,
+      feesPaid: 25_200,
+    }),
+    account(today, {
+      nickname: "Apex PA #2",
+      identifier: "APX-50K-PA-0413",
+      firm: "Apex Trader Funding",
+      plan: "50K",
+      type: "sim_funded",
+      platform: "Rithmic",
+      purchaseDate: addDays(today, -70),
+      activationDate: addDays(today, -44),
+      accountSize: 5_000_000,
+      ledger: { startingBalance: 5_000_000, days: series(today, 22, 8, 7_000, 60_000), payouts: [] },
+      drawdownRules: trailing(250_000, 5_010_000),
+      payoutRules: illustrativePayout(),
+      profitTarget: null,
+      minTradingDaysToPass: null,
+      feesPaid: 25_200,
+    }),
+    account(today, {
+      nickname: "Tradeify 100K eval",
+      identifier: "TDY-100K-EV-2207",
+      firm: "Tradeify",
+      plan: "100K",
+      type: "evaluation",
+      platform: "Tradovate",
+      purchaseDate: addDays(today, -12),
+      activationDate: null,
+      accountSize: 10_000_000,
+      ledger: { startingBalance: 10_000_000, days: series(today, 7, 5, 30_000, 120_000), payouts: [] },
+      drawdownRules: trailing(300_000, 10_010_000, 200_000),
+      payoutRules: null,
+      profitTarget: 600_000,
+      minTradingDaysToPass: 5,
+      feesPaid: 20_700,
+    }),
+    account(today, {
+      nickname: "MFFU 50K",
+      identifier: "MFF-50K-SF-118",
+      firm: "My Funded Futures",
+      plan: "50K",
+      type: "sim_funded",
+      platform: "Tradovate",
+      purchaseDate: addDays(today, -40),
+      activationDate: addDays(today, -26),
+      accountSize: 5_000_000,
+      ledger: { startingBalance: 5_000_000, days: mffDays, payouts: [] },
+      drawdownRules: trailing(200_000, 5_000_000, 100_000),
+      payoutRules: illustrativePayout({ payoutFrequencyDays: 14, consistency: { maxLargestDayBps: 4_000, period: "since_last_payout", qualifyingDayMinimum: 0 } }),
+      profitTarget: null,
+      minTradingDaysToPass: null,
+      feesPaid: 22_800,
+    }),
+    account(today, {
+      nickname: "MFFU live",
+      identifier: "MFF-LIVE-0007",
+      firm: "My Funded Futures",
+      plan: "Live",
+      type: "live_funded",
+      platform: "Tradovate",
+      purchaseDate: addDays(today, -120),
+      activationDate: addDays(today, -16),
+      accountSize: 5_000_000,
+      ledger: { startingBalance: 5_000_000, days: liveDays, payouts: [] },
+      drawdownRules: { ...trailing(200_000, 5_000_000), method: "static" },
+      payoutRules: illustrativePayout({ safetyBuffer: null }),
+      profitTarget: null,
+      minTradingDaysToPass: null,
+      feesPaid: 0,
+      notes: "Safety buffer not yet confirmed, so payout eligibility shows as unable to verify.",
+    }),
+    account(today, {
+      nickname: "TPT 25K",
+      identifier: "TPT-25K-PRO-77",
+      firm: "Take Profit Trader",
+      plan: "25K",
+      type: "sim_funded",
+      platform: "Tradovate",
+      purchaseDate: addDays(today, -35),
+      activationDate: addDays(today, -21),
+      accountSize: 2_500_000,
+      ledger: { startingBalance: 2_500_000, days: tptDays, payouts: [] },
+      drawdownRules: trailing(150_000, 2_500_000),
+      payoutRules: illustrativePayout({ profitSplitBps: 8_000, requiredWinningDays: "none", requiredTradingDays: "none", consistency: "none", safetyBuffer: 150_000, minPayout: 25_000 }),
+      profitTarget: null,
+      minTradingDaysToPass: null,
+      feesPaid: 28_000,
+    }),
+    account(today, {
+      nickname: "TPT 50K eval",
+      identifier: "TPT-50K-EV-09",
+      firm: "Take Profit Trader",
+      plan: "50K",
+      type: "evaluation",
+      platform: "Tradovate",
+      purchaseDate: addDays(today, -20),
+      activationDate: null,
+      accountSize: 5_000_000,
+      ledger: { startingBalance: 5_000_000, days: series(today, 9, 13, -22_000, 90_000), payouts: [] },
+      drawdownRules: trailing(200_000, 5_000_000),
+      payoutRules: null,
+      profitTarget: 300_000,
+      minTradingDaysToPass: 5,
+      feesPaid: 17_000,
+      failed: true,
+      notes: "Marked failed by the trader.",
+    }),
+  ];
+}
+
+export interface DemoExpense {
+  id: string;
+  date: IsoDate;
+  category: "Platform subscription" | "Market data" | "Trade copier" | "Education" | "Other";
+  description: string;
+  amount: Cents;
+}
+
+export function createDemoExpenses(today: IsoDate): DemoExpense[] {
+  return [
+    { id: newId(), date: addDays(today, -28), category: "Platform subscription", description: "Charting platform (monthly)", amount: 9_900 },
+    { id: newId(), date: addDays(today, -28), category: "Market data", description: "CME bundle (monthly)", amount: 3_900 },
+  ];
+}
