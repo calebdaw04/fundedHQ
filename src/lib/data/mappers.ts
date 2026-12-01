@@ -1,6 +1,8 @@
 import type { DataSource, DayRecord, IsoDate, PayoutRecord, PayoutRuleSet } from "@/lib/engine";
 import { ACCOUNT_FEE_CATEGORIES, feesByAccount, type Account, type Expense, type ExpenseCategory } from "@/lib/demo/model";
 import { payoutRulesSchema, type AccountDraft } from "@/lib/validation/account";
+import { readStoredDrawdown } from "@/lib/validation/rules";
+import type { RuleTemplate } from "@/lib/rules/template";
 
 /** Rows as returned by Supabase (snake_case, cents as numbers). */
 export interface AccountRow {
@@ -28,6 +30,7 @@ export interface AccountRow {
   profit_target_cents: number | null;
   min_trading_days_to_pass: number | null;
   payout_rules: unknown;
+  rule_version_id: string | null;
   marked_breached_at: string | null;
   archived_at: string | null;
   notes: string | null;
@@ -153,6 +156,7 @@ export function accountFromRows(
     profitTarget: row.profit_target_cents,
     minTradingDaysToPass: row.min_trading_days_to_pass,
     feesPaid,
+    ruleVersionId: row.rule_version_id ?? null,
     failed: row.marked_breached_at !== null,
     archived: row.archived_at !== null,
     notes: row.notes ?? "",
@@ -205,6 +209,7 @@ export function draftToRow(draft: AccountDraft, userId: string, overrides: { nic
     profit_target_cents: draft.profitTarget,
     min_trading_days_to_pass: draft.minTradingDaysToPass,
     payout_rules: draft.payoutRules,
+    rule_version_id: draft.ruleVersionId ?? null,
     notes: draft.notes || null,
     data_source: "manual" as const,
   };
@@ -221,4 +226,56 @@ export function bulkNames(nickname: string, identifier: string, count: number): 
 
 export function isIsoDate(v: string): v is IsoDate {
   return /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+/* Rule templates ------------------------------------------------------------ */
+
+export interface RuleVersionRow {
+  id: string;
+  firm_id: string;
+  plan_id: string | null;
+  account_type: Account["type"];
+  version: number;
+  effective_date: string;
+  purchased_from: string | null;
+  purchased_to: string | null;
+  drawdown: unknown;
+  payout: unknown;
+  profit_target_cents: number | null;
+  min_trading_days_to_pass: number | null;
+  news_trading_restriction: string | null;
+  position_limit: string | null;
+  source_url: string | null;
+  last_verified_on: string | null;
+  verification: RuleTemplate["verificationStatus"];
+  status: RuleTemplate["status"];
+  prop_firms: { name: string } | null;
+  firm_plans: { name: string; account_size_cents: number | null } | null;
+}
+
+export function ruleTemplateFromRow(r: RuleVersionRow): RuleTemplate {
+  const payout = r.account_type === "evaluation" ? null : parsePayoutRules(r.payout);
+  return {
+    id: r.id,
+    firmId: r.firm_id,
+    planId: r.plan_id,
+    firmName: r.prop_firms?.name ?? "Unknown firm",
+    planName: r.firm_plans?.name ?? "All plans",
+    accountSize: r.firm_plans?.account_size_cents ?? null,
+    accountType: r.account_type,
+    version: r.version,
+    effectiveDate: r.effective_date,
+    purchasedFrom: r.purchased_from,
+    purchasedTo: r.purchased_to,
+    drawdown: readStoredDrawdown(r.drawdown) as RuleTemplate["drawdown"],
+    payout: payout ?? {},
+    profitTarget: r.profit_target_cents,
+    minTradingDaysToPass: r.min_trading_days_to_pass,
+    newsTradingRestriction: r.news_trading_restriction,
+    positionLimit: r.position_limit,
+    sourceUrl: r.source_url,
+    lastVerifiedDate: r.last_verified_on,
+    verificationStatus: r.verification,
+    status: r.status,
+  };
 }

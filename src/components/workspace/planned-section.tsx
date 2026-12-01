@@ -4,7 +4,6 @@ import { navHref, WORKSPACE_NAV } from "@/components/app/nav";
 import { Button } from "@/components/ui/button";
 
 const DESCRIPTIONS: Record<string, string> = {
-  rules: "A versioned library of firm rule templates with official source links, verification dates and per-account overrides.",
   notifications: "In-app and email alerts for drawdown and daily-loss proximity, estimated payout eligibility, consistency, stale data and rule updates.",
   billing: "Plans, upgrades and downgrades, and the Stripe billing portal.",
 };

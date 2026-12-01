@@ -74,8 +74,8 @@ function publishedSplit(firm: string, planIndex?: number): Pick<PayoutRuleSet, "
 let counter = 0;
 export const newId = () => `demo-${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
-function account(today: IsoDate, a: Omit<Account, "id" | "updatedAt" | "dataSource" | "archived" | "failed" | "notes"> & Partial<Account>): Account {
-  return { id: newId(), updatedAt: `${today}T00:00:00Z`, dataSource: "demo", archived: false, failed: false, notes: "", ...a };
+function account(today: IsoDate, a: Omit<Account, "id" | "updatedAt" | "dataSource" | "archived" | "failed" | "notes" | "ruleVersionId"> & Partial<Account>): Account {
+  return { id: newId(), updatedAt: `${today}T00:00:00Z`, dataSource: "demo", archived: false, failed: false, notes: "", ruleVersionId: null, ...a };
 }
 
 export function createDemoAccounts(today: IsoDate): Account[] {

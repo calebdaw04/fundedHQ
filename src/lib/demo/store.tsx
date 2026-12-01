@@ -6,6 +6,9 @@ import { localToday } from "@/lib/utils";
 import { createDemoAccounts, createDemoExpenses, newId } from "./data";
 import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense } from "./model";
 import type { ImportPayload } from "@/lib/import/types";
+import { createDemoTemplates } from "./rule-templates";
+
+const DEMO_TEMPLATES = createDemoTemplates();
 import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "@/lib/workspace/context";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ActionResult } from "@/lib/validation/result";
@@ -182,6 +185,7 @@ function draftToTemplate(draft: AccountDraft): Omit<Account, "id" | "updatedAt">
     profitTarget: draft.profitTarget,
     minTradingDaysToPass: draft.minTradingDaysToPass,
     feesPaid: draft.feesPaid,
+    ruleVersionId: draft.ruleVersionId ?? null,
     failed: false,
     archived: false,
     notes: draft.notes,
@@ -255,6 +259,8 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
     accounts: value.accounts,
     derived,
     expenses: value.expenses,
+    ruleTemplates: DEMO_TEMPLATES,
+    canEditRules: false,
     basePath,
     actions,
   };

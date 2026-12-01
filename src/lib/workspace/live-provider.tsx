@@ -4,6 +4,7 @@ import * as React from "react";
 import { localToday } from "@/lib/utils";
 import { deriveAccount, type Account, type Expense } from "@/lib/demo/model";
 import type { WarningLevels } from "@/lib/engine";
+import type { RuleTemplate } from "@/lib/rules/template";
 import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "./context";
 import {
   addAccountsAction,
@@ -29,11 +30,15 @@ export function LiveWorkspaceProvider({
   accounts,
   expenses,
   warningLevels,
+  ruleTemplates,
+  canEditRules,
   children,
 }: {
   accounts: Account[];
   expenses: Expense[];
   warningLevels: WarningLevels;
+  ruleTemplates: RuleTemplate[];
+  canEditRules: boolean;
   children: React.ReactNode;
 }) {
   // Today's date in the user's time zone; empty during server rendering.
@@ -59,6 +64,6 @@ export function LiveWorkspaceProvider({
     [],
   );
 
-  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, basePath: "/app", actions };
+  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, ruleTemplates, canEditRules, basePath: "/app", actions };
   return <WorkspaceProvider value={value}>{children}</WorkspaceProvider>;
 }

@@ -38,6 +38,7 @@ const account = (over: Partial<AccountRow> = {}): AccountRow => ({
   profit_target_cents: null,
   min_trading_days_to_pass: null,
   payout_rules: null,
+  rule_version_id: null,
   marked_breached_at: null,
   archived_at: null,
   notes: null,

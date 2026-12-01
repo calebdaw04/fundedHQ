@@ -76,6 +76,8 @@ export const accountDraftSchema = z
     minTradingDaysToPass: z.number().int().min(0).max(365).nullable(),
     feesPaid: nonNegCents,
     notes: text(2000),
+    /** Template version the rules came from, or null when entered by hand. */
+    ruleVersionId: z.string().min(1).max(64).nullable().default(null),
   })
   .refine((a) => a.type !== "evaluation" || a.payoutRules === null, {
     message: "Evaluation accounts don’t have payout rules.",

@@ -12,4 +12,13 @@ trap '"${PSQL[@]}" -d postgres -c "drop database if exists $DB;" >/dev/null' EXI
 "${PSQL[@]}" -d "$DB" -f supabase/tests/00_supabase_shim.sql
 for f in supabase/migrations/*.sql; do "${PSQL[@]}" -d "$DB" -f "$f"; done
 "${PSQL[@]}" -d "$DB" -f supabase/seed.sql
-"${PSQL[@]}" -d "$DB" -f supabase/tests/rls_test.sql 2>&1 | sed -n 's/.*NOTICE:  //p; /PASSED/p'
+# Show each PASS line, the final result, and any error (so a failure can never be hidden).
+set +e
+OUT=$("${PSQL[@]}" -d "$DB" -f supabase/tests/rls_test.sql 2>&1)
+STATUS=$?
+set -e
+printf '%s\n' "$OUT" | sed -n 's/.*NOTICE:  //p; /PASSED/p; /ERROR/p'
+if [ $STATUS -ne 0 ] || ! printf '%s' "$OUT" | grep -q "ALL RLS TESTS PASSED"; then
+  echo "RLS TESTS FAILED" >&2
+  exit 1
+fi

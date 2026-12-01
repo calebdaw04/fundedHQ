@@ -6,6 +6,7 @@ import type { Account, DerivedAccount, Expense } from "@/lib/demo/model";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ExpenseInput } from "@/lib/validation/expense";
 import type { ImportPayload } from "@/lib/import/types";
+import type { RuleTemplate } from "@/lib/rules/template";
 import type { ActionResult } from "@/lib/validation/result";
 
 /** Changes the screens can make. The demo keeps them in memory; the app saves them. */
@@ -35,6 +36,10 @@ export interface Workspace {
   derived: DerivedAccount[];
   /** Every expense, including account fees (linked by accountId). */
   expenses: Expense[];
+  /** Published rule templates (firm rules by plan, type and version). */
+  ruleTemplates: RuleTemplate[];
+  /** True for admins, who can open the rule editor. */
+  canEditRules: boolean;
   /** "/demo" or "/app": prefix for links between screens. */
   basePath: string;
   actions: WorkspaceActions;

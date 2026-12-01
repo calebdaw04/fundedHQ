@@ -34,7 +34,7 @@ export const WORKSPACE_NAV: NavItem[] = [
   { segment: "calendar", label: "Trading Calendar", icon: CalendarDays },
   { segment: "expenses", label: "Expenses", icon: Receipt },
   { segment: "analytics", label: "Analytics", icon: LineChart },
-  { segment: "rules", label: "Firm Rules", icon: BookOpen, milestone: 3 },
+  { segment: "rules", label: "Firm Rules", icon: BookOpen },
   { segment: "notifications", label: "Notifications", icon: Bell, milestone: 5 },
   { segment: "settings", label: "Settings", icon: Settings },
   { segment: "billing", label: "Billing", icon: CreditCard, milestone: 5 },

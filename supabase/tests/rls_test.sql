@@ -82,7 +82,8 @@ select pg_temp.must_fail('B linking an expense to A''s account',
 
 -- Signed-out visitors ------------------------------------------------------------
 select pg_temp.as_user(null);
-select pg_temp.must_equal('signed-out visitors see no accounts', (select count(*) from public.trading_accounts), 0);
+select pg_temp.must_fail('signed-out visitors reading accounts', $q$select count(*) from public.trading_accounts$q$);
+select pg_temp.must_fail('signed-out visitors reading expenses', $q$select count(*) from public.expenses$q$);
 select pg_temp.must_equal('signed-out visitors can read the firm list', (select count(*) from public.prop_firms), 9);
 select pg_temp.must_fail('signed-out visitors can''t add firms', $q$insert into public.prop_firms (name, slug) values ('Fake','fake')$q$);
 
@@ -104,6 +105,38 @@ select pg_temp.must_fail('marking a rule verified without a source',
   $q$insert into public.rule_versions (firm_id, account_type, version, effective_date, verification) select id, 'evaluation', 3, '2026-07-01', 'verified' from public.prop_firms where slug = 'topstep'$q$);
 select pg_temp.as_user(null);
 select pg_temp.must_equal('visitors see published rule versions only', (select count(*) from public.rule_versions), 1);
+
+-- Rule templates: only admins write; users read published; accounts can pin a version --
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select pg_temp.must_equal('signed-in users see published rule versions only', (select count(*) from public.rule_versions), 1);
+select pg_temp.must_fail('a regular user adding a rule version',
+  $q$insert into public.rule_versions (firm_id, account_type, version, effective_date) select id, 'evaluation', 9, '2026-07-01' from public.prop_firms where slug = 'topstep'$q$);
+select pg_temp.must_fail('a regular user adding a plan',
+  $q$insert into public.firm_plans (firm_id, name, account_type) select id, '50K', 'evaluation' from public.prop_firms where slug = 'topstep'$q$);
+select pg_temp.must_fail('a regular user adding a firm', $q$insert into public.prop_firms (name, slug) values ('Fake', 'fake')$q$);
+reset role;
+update public.profiles set role = 'admin' where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+insert into public.firm_plans (id, firm_id, name, account_type, account_size_cents)
+  select '22222222-2222-2222-2222-222222222222', id, '50K', 'evaluation', 5000000 from public.prop_firms where slug = 'topstep';
+insert into public.rule_versions (id, firm_id, plan_id, account_type, version, effective_date, drawdown, source_url, last_verified_on, verification)
+  select '33333333-3333-3333-3333-333333333333', id, '22222222-2222-2222-2222-222222222222', 'evaluation', 1, '2026-09-01',
+         '{"method":"eod_trailing","maxDrawdown":200000}', 'https://example.com/rules', '2026-11-30', 'verified'
+  from public.prop_firms where slug = 'topstep';
+select pg_temp.must_equal('admins see drafts too', (select count(*) from public.rule_versions), 3);
+update public.rule_versions set status = 'published' where id = '33333333-3333-3333-3333-333333333333';
+select pg_temp.must_fail('a source that isn''t https', $q$update public.rule_versions set source_url = 'http://example.com' where id = '33333333-3333-3333-3333-333333333333'$q$);
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+update public.trading_accounts set rule_version_id = '33333333-3333-3333-3333-333333333333' where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.must_equal('an account can pin a published version', (select count(*) from public.trading_accounts where rule_version_id is not null), 1);
+select pg_temp.must_equal('a published version is visible to users', (select count(*) from public.rule_versions where id = '33333333-3333-3333-3333-333333333333'), 1);
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+update public.rule_versions set status = 'archived' where id = '33333333-3333-3333-3333-333333333333';
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select pg_temp.must_equal('archived versions are hidden from users', (select count(*) from public.rule_versions where id = '33333333-3333-3333-3333-333333333333'), 0);
+select pg_temp.must_equal('accounts keep their pinned version after it is archived', (select count(*) from public.trading_accounts where rule_version_id = '33333333-3333-3333-3333-333333333333'), 1);
+reset role;
+update public.profiles set role = 'user' where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
 -- Deleting an account keeps its expenses; deleting the user removes everything ------
 select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');

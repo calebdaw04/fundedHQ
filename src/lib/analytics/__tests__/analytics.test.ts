@@ -35,6 +35,7 @@ function acct(id: string, over: Partial<Account> = {}, days: DayRecord[] = []): 
     profitTarget: null,
     minTradingDaysToPass: null,
     feesPaid: 0,
+    ruleVersionId: null,
     failed: false,
     archived: false,
     notes: "",

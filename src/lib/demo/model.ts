@@ -116,6 +116,8 @@ export interface Account {
   minTradingDaysToPass: number | null;
   /** Evaluation, activation, reset and monthly fees paid for this account (from its fee expenses). */
   feesPaid: Cents;
+  /** The rule template version this account was set up from (kept unless the trader applies a newer one). */
+  ruleVersionId: string | null;
   failed: boolean;
   archived: boolean;
   notes: string;

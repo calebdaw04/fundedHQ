@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/app/sidebar";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { loadWorkspace } from "@/lib/data/workspace.server";
+import { loadRuleTemplates, loadWorkspace } from "@/lib/data/workspace.server";
 import { DEFAULT_WARNING_LEVELS } from "@/lib/engine";
 import { LiveWorkspaceProvider } from "@/lib/workspace/live-provider";
 
@@ -19,10 +19,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = data.user;
   if (!user) redirect("/login?next=/app");
 
-  const { data: profile } = await supabase.from("profiles").select("display_name, onboarding_completed_at, caution_at_or_below_bps, high_risk_below_bps").eq("id", user.id).maybeSingle();
+  const { data: profile } = await supabase.from("profiles").select("display_name, role, onboarding_completed_at, caution_at_or_below_bps, high_risk_below_bps").eq("id", user.id).maybeSingle();
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
 
-  const workspace = await loadWorkspace(supabase);
+  const [workspace, ruleTemplates] = await Promise.all([loadWorkspace(supabase), loadRuleTemplates(supabase, { publishedOnly: true })]);
+  const canEditRules = profile.role === "admin";
   const warningLevels = {
     cautionAtOrBelowBps: (profile.caution_at_or_below_bps as number | null) ?? DEFAULT_WARNING_LEVELS.cautionAtOrBelowBps,
     highRiskBelowBps: (profile.high_risk_below_bps as number | null) ?? DEFAULT_WARNING_LEVELS.highRiskBelowBps,
@@ -30,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const name = (profile.display_name as string | null) || user.email || "Your account";
 
   return (
-    <LiveWorkspaceProvider accounts={workspace.accounts} expenses={workspace.expenses} warningLevels={warningLevels}>
+    <LiveWorkspaceProvider accounts={workspace.accounts} expenses={workspace.expenses} warningLevels={warningLevels} ruleTemplates={ruleTemplates} canEditRules={canEditRules}>
       <div className="flex min-h-dvh flex-col lg:flex-row">
         <Sidebar basePath="/app" />
         <div className="min-w-0 flex-1">

@@ -10,7 +10,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 |---|---|---|
 | 1 | Project setup, design system, landing page, navigation, interactive demo | **Done** — built and checked locally by the owner |
 | 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
-| 3 | Drawdown engine, payout calculator, consistency tracker, unit tests | **Engine and tests done** (pulled forward); rules admin UI pending |
+| 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Code done** (2026-12-01): engine and tests earlier; Firm Rules page, admin rule editor and templates in the account form now — owner to run `npm run check` / `npm run build` |
 | 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
 | 5 | Stripe billing, entitlements, notifications | Not started |
 | 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
@@ -67,7 +67,19 @@ Known limitations:
 - `rules.ts`: versioned rule resolution by firm, plan, type and purchase date; pinned versions for historical accounts; per-account overrides.
 - 94 tests covering boundaries, missing data, historical rule versions, withdrawals, negative balances and conflicting data.
 
-Still to do in Milestone 3: rule-version admin screens and the Firm Rules page (needs the database from Milestone 2).
+### Milestone 3, second part — firm rules ✅ (code, 2026-12-01)
+
+Done:
+- **Firm Rules page** (`/demo/rules`, `/app/rules`): firms list; per firm the published templates by plan and type with every rule (unknown values shown as “Not on record”), effective date and purchase window, source link, check date and verification badge; earlier versions; the sourced profit splits (`FIRM_SPLITS`) and notes (`FIRM_NOTES`); account types offered; and the trader’s accounts at that firm (template version, values changed from it, newer version available).
+- **Admin rule editor** (`/app/admin/rules`, admins only): create and edit drafts (firm, plan name and size, account type, effective date, purchase window, drawdown, evaluation or payout rules, news and position limits, source, check date, verification); publish (requires source page and check date); archive; “new version from this”; add a firm. Server Actions in `src/app/app/rules-actions.ts` check the admin role; RLS enforces it again. Every change is audited.
+- **Templates in Add/Edit Account**: choose a published template for the firm and type; it fills the rules and links the account (`trading_accounts.rule_version_id`); unknown values stay blank, and the drawdown method and threshold basis must be chosen when the template doesn’t record them. Editing shows values changed from the template and offers newer versions explicitly.
+- Stored format keeps “none” apart from unknown (`storedDrawdown` / `readStoredDrawdown`), and invalid stored values are dropped rather than trusted.
+- Tests: 11 unit tests (`src/lib/rules/__tests__`), 11 new database tests (admin-only writes, users see published versions only, pinning, archived versions hidden but kept by pinned accounts, https sources), Playwright specs in `e2e/milestone3.spec.ts`.
+- Found and fixed while testing: the signed-out-visitor database test had been failing since table access was tightened in Milestone 2 (visitors now get “permission denied”, which is stricter), and `scripts/test-db.sh` hid the error. The test now expects the stricter behaviour and the script exits non-zero and prints any error.
+
+Known limitations:
+- Templates support flat profit splits in the editor; tiered or first-amount splits from `FIRM_SPLITS` still come from the split picker in the account form.
+- No templates are published yet: an admin needs to enter them from each firm’s official pages.
 
 ## Milestone 2 — Supabase, auth, onboarding, persistence ✅ (code)
 
