@@ -45,6 +45,8 @@ Done:
   - Risk Monitor: threshold, cushion, daily loss left, highest balance, status; custom warning levels; position risk calculator for NQ, MNQ, ES, MES, YM, MYM, RTY, M2K, GC, MGC, CL, MCL.
   - Consistency Tracker: largest day, net profit, %, threshold, extra profit needed, daily distribution, hypothetical day.
   - Sidebar sections not yet built (calendar, expenses, analytics, firm rules, notifications, settings, billing) open a page that says so and names the milestone.
+- Breached accounts: an account is treated as breached when its recorded balance reaches the max drawdown floor, or when the trader marks it breached. Breached accounts are removed from the overview, payout, risk and consistency views and hidden in My Accounts behind "Show breached". Their payouts and fees still count in Trading cashflow, since that cash was real. Hitting the daily loss limit does not breach an account.
+- Firm pickers (overview filter, add-account form) offer a shared list in `src/lib/site.ts` (`FIRM_OPTIONS`), plus "Other…".
 - Login and sign-up pages say plainly that accounts are not open yet and point to the demo.
 - Playwright specs for the landing page and demo (`e2e/`).
 

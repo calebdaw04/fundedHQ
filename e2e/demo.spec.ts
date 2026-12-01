@@ -13,7 +13,7 @@ test.describe("demo workspace", () => {
     await page.goto("/demo/accounts");
     await page.getByRole("button", { name: "Add accounts" }).first().click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Prop firm").fill("Example Futures");
+    await dialog.getByLabel("Prop firm").selectOption("Topstep");
     await dialog.getByLabel("Nickname").fill("Bulk eval");
     await dialog.getByLabel("Number of identical accounts").fill("3");
     await dialog.getByRole("button", { name: "Add accounts" }).click();
@@ -35,6 +35,23 @@ test.describe("demo workspace", () => {
   test("risk calculator shows a stop-loss caveat", async ({ page }) => {
     await page.goto("/demo/risk");
     await expect(page.getByText(/does not guarantee a maximum loss/)).toBeVisible();
+  });
+
+  test("breached accounts are hidden from the dashboard but kept in My Accounts", async ({ page }) => {
+    await page.goto("/demo");
+    await expect(page.getByText("TPT 50K eval")).toHaveCount(0);
+    await page.goto("/demo/accounts");
+    await expect(page.getByText("TPT 50K eval")).toHaveCount(0);
+    await page.getByLabel(/Show breached/).check();
+    await expect(page.getByText("TPT 50K eval")).toBeVisible();
+  });
+
+  test("firm filter lists the added firms", async ({ page }) => {
+    await page.goto("/demo");
+    const filter = page.getByLabel("Filter by firm");
+    for (const firm of ["Topstep", "Lucid Trading", "Alpha Futures", "FundedNext Futures", "Alpha Funded"]) {
+      await expect(filter.locator("option", { hasText: firm })).toHaveCount(1);
+    }
   });
 
   test("planned sections are labelled as not built", async ({ page }) => {

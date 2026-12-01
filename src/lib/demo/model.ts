@@ -27,7 +27,7 @@ export const STATUS_LABEL: Record<DisplayStatus, string> = {
   funded: "Funded",
   payout_eligible: "Payout eligible",
   at_risk: "At risk",
-  failed: "Failed",
+  failed: "Breached",
   archived: "Archived",
 };
 
@@ -67,6 +67,14 @@ export interface DerivedAccount {
   drawdown: DrawdownResult;
   payout: PayoutEvaluation | null;
   status: DisplayStatus;
+  /**
+   * Breached accounts are no longer applicable and are left out of the dashboard.
+   * "threshold": the recorded balance reached the max drawdown floor.
+   * "manual": the trader marked it breached. Daily-loss hits don't count, since
+   * many firms only lock the account for the rest of the day.
+   */
+  breached: boolean;
+  breachReason: "threshold" | "manual" | null;
   /** P&L on the account relative to its starting balance (notional, not cash). */
   accountPnl: Cents;
   todayPnl: Cents;
@@ -90,9 +98,13 @@ export function deriveAccount(account: Account, today: IsoDate): DerivedAccount 
     return split === null ? sum : sum + Math.round((p.grossAmount * split) / 10_000);
   }, 0);
 
+  const hitThreshold = drawdown.remainingCushion <= 0;
+  const breachReason = hitThreshold ? "threshold" : account.failed ? "manual" : null;
+  const breached = breachReason !== null;
+
   let status: DisplayStatus;
   if (account.archived) status = "archived";
-  else if (account.failed) status = "failed";
+  else if (breached) status = "failed";
   else if (drawdown.overallStatus === "potential_breach" || drawdown.overallStatus === "high_risk") status = "at_risk";
   else if (payout?.status === "eligible_estimate") status = "payout_eligible";
   else if (funded) status = "funded";
@@ -108,6 +120,8 @@ export function deriveAccount(account: Account, today: IsoDate): DerivedAccount 
     drawdown,
     payout,
     status,
+    breached,
+    breachReason,
     accountPnl,
     todayPnl: days.filter((d) => d.date === today).reduce((s, d) => s + d.netPnl, 0),
     tradingDays: days.length,

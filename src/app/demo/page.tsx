@@ -12,12 +12,13 @@ import { Kpi, PageHeader } from "@/components/app/page-header";
 import { CumulativeChart, DailyPnlChart } from "@/components/app/charts";
 import { AccountStatusBadge, DrawdownCell, Pnl, RiskBadge } from "@/components/app/status";
 import { cn, shortDate } from "@/lib/utils";
+import { FIRM_OPTIONS } from "@/lib/site";
 
 export default function OverviewPage() {
   const { ready, derived, expenses, today } = useDemo();
   const [range, setRange] = React.useState<RangeKey>("30d");
   const [firm, setFirm] = React.useState<string>("");
-  const firms = React.useMemo(() => [...new Set(derived.map((d) => d.account.firm))].sort(), [derived]);
+  const firms = React.useMemo(() => [...new Set([...FIRM_OPTIONS, ...derived.map((d) => d.account.firm)])].sort(), [derived]);
   const m = React.useMemo(
     () => (ready ? portfolioMetrics(derived, expenses, today, range, firm || null) : null),
     [ready, derived, expenses, today, range, firm],
@@ -71,12 +72,12 @@ export default function OverviewPage() {
 
           <section aria-label="Cash">
             <h2 className="mb-2 flex items-center gap-2 text-xs font-medium text-subtle">
-              <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Trading business cash
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Trading cashflow
             </h2>
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
               <Kpi tone="cash" label="Realized payouts received" value={<span className="num">{formatCents(m.cashReceived, { whole: true })}</span>} sub={`${formatCents(m.payoutsGross, { whole: true })} withdrawn before split`} />
-              <Kpi tone="cash" label="Fees and expenses" value={<span className="num">{formatCents(m.feesPaid + m.otherExpenses, { whole: true })}</span>} sub="Evaluations, activations, subscriptions" />
-              <Kpi tone="cash" label="Lifetime net cash profit" value={<Pnl cents={m.lifetimeNetCash} />} sub="Cash received − fees − expenses" />
+              <Kpi tone="cash" label="Fees and expenses" value={<span className="num">{formatCents(m.feesPaid + m.otherExpenses, { whole: true })}</span>} sub="Evaluations, activations, resets, subscriptions" />
+              <Kpi tone="cash" label="Lifetime net cash profit" value={<Pnl cents={m.lifetimeNetCash} />} sub="Received − fees − expenses, incl. breached accounts" />
               <Kpi tone="cash" label="Estimated eligible payouts" value={<span className="num">{formatCents(m.eligibleTraderShare, { whole: true })}</span>} sub={`${m.eligibleCount} account(s) · your share · estimate`} />
             </div>
           </section>
@@ -150,7 +151,7 @@ export default function OverviewPage() {
             <Card>
               <CardHeader><CardTitle>Account health</CardTitle></CardHeader>
               <ul className="divide-y divide-line">
-                {derived.filter((d) => !d.account.archived && (!firm || d.account.firm === firm)).map((d) => (
+                {derived.filter((d) => !d.account.archived && !d.breached && (!firm || d.account.firm === firm)).map((d) => (
                   <li key={d.account.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
                     <span className="truncate">{d.account.nickname}</span>
                     <AccountStatusBadge status={d.status} />

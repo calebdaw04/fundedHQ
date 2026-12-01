@@ -11,6 +11,7 @@ import { Card, Field, Input, Select } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { AccountStatusBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { shortDate } from "@/lib/utils";
+import { FIRM_OPTIONS } from "@/lib/site";
 
 type Modal =
   | { kind: "add" }
@@ -25,17 +26,19 @@ export default function AccountsPage({ searchParams }: { searchParams: Promise<{
   const { add } = React.use(searchParams);
   const [modal, setModal] = React.useState<Modal>(add === "1" ? { kind: "add" } : null);
   const [showArchived, setShowArchived] = React.useState(false);
+  const [showBreached, setShowBreached] = React.useState(false);
   const [query, setQuery] = React.useState("");
 
   const rows = derived
     .filter((d) => showArchived || !d.account.archived)
+    .filter((d) => showBreached || !d.breached)
     .filter((d) => !query || `${d.account.nickname} ${d.account.identifier} ${d.account.firm}`.toLowerCase().includes(query.toLowerCase()));
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="My Accounts"
-        description="Create, update, duplicate, archive and delete accounts. Add several identical accounts at once."
+        description="Create, update, duplicate, archive and delete accounts. Breached accounts are hidden here and removed from the dashboard."
         actions={<Button size="sm" className="h-9" onClick={() => setModal({ kind: "add" })}><Plus /> Add accounts</Button>}
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -43,6 +46,10 @@ export default function AccountsPage({ searchParams }: { searchParams: Promise<{
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="size-4 accent-[#34D399]" />
           Show archived
+        </label>
+        <label className="flex items-center gap-2 text-sm text-muted">
+          <input type="checkbox" checked={showBreached} onChange={(e) => setShowBreached(e.target.checked)} className="size-4 accent-[#34D399]" />
+          Show breached ({derived.filter((d) => d.breached).length})
         </label>
       </div>
 
@@ -69,7 +76,7 @@ export default function AccountsPage({ searchParams }: { searchParams: Promise<{
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((d) => (
-                <tr key={d.account.id} className={d.account.archived ? "opacity-60" : undefined}>
+                <tr key={d.account.id} className={d.account.archived || d.breached ? "opacity-60" : undefined}>
                   <td className="px-4 py-3">
                     <div className="font-medium">{d.account.nickname}</div>
                     <div className="text-[11px] text-subtle">{d.account.firm} · {d.account.identifier}</div>
@@ -80,7 +87,12 @@ export default function AccountsPage({ searchParams }: { searchParams: Promise<{
                   <td className="px-3 py-3 text-right"><Pnl cents={d.accountPnl} whole={false} /></td>
                   <td className="px-3 py-3"><DrawdownCell dd={d.drawdown} /></td>
                   <td className="num px-3 py-3 text-right text-muted">{d.tradingDays}<span className="text-subtle"> / {d.winningDays}W</span></td>
-                  <td className="px-3 py-3"><AccountStatusBadge status={d.status} /></td>
+                  <td className="px-3 py-3">
+                    <AccountStatusBadge status={d.status} />
+                    {d.breachReason ? (
+                      <div className="mt-1 text-[11px] text-subtle">{d.breachReason === "threshold" ? "Hit max drawdown" : "Marked by you"}</div>
+                    ) : null}
+                  </td>
                   <td className="px-3 py-3 text-xs text-subtle">
                     {shortDate(d.account.updatedAt.slice(0, 10))}
                     <div>{d.account.dataSource === "demo" ? "Demo data" : "Manual"}</div>
@@ -138,7 +150,7 @@ function RowMenu({ d, onOpen, dispatch }: { d: DerivedAccount; onOpen: (m: Modal
           {item(<PencilLine />, "Update balance / P&L", () => onOpen({ kind: "balance", d }))}
           {d.account.type !== "evaluation" ? item(<Wallet />, "Record payout", () => onOpen({ kind: "payout", d })) : null}
           {item(<Copy />, "Duplicate", () => dispatch({ type: "duplicate", id }))}
-          {item(<XCircle />, d.account.failed ? "Mark not failed" : "Mark failed", () => dispatch({ type: "markFailed", id, failed: !d.account.failed }))}
+          {d.breachReason === "threshold" ? null : item(<XCircle />, d.account.failed ? "Mark not breached" : "Mark breached", () => dispatch({ type: "markFailed", id, failed: !d.account.failed }))}
           {d.account.archived
             ? item(<ArchiveRestore />, "Unarchive", () => dispatch({ type: "archive", id, archived: false }))
             : item(<Archive />, "Archive", () => dispatch({ type: "archive", id, archived: true }))}
@@ -148,6 +160,8 @@ function RowMenu({ d, onOpen, dispatch }: { d: DerivedAccount; onOpen: (m: Modal
     </div>
   );
 }
+
+const OTHER_FIRM = "__other__";
 
 const ILLUSTRATIVE_PAYOUT: PayoutRuleSet = {
   profitSplitBps: 9_000,
@@ -167,6 +181,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
   const { dispatch, today } = useDemo();
   const [error, setError] = React.useState<string | null>(null);
   const [type, setType] = React.useState<AccountType>("evaluation");
+  const [firmChoice, setFirmChoice] = React.useState<string>(FIRM_OPTIONS[0] ?? "");
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -182,7 +197,8 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
     const count = Number(text("count") || "1");
     const method = text("method") as DrawdownMethod;
 
-    if (!text("firm") || !text("nickname")) return setError("Firm and nickname are required.");
+    const firm = firmChoice === OTHER_FIRM ? text("otherFirm") : firmChoice;
+    if (!firm || !text("nickname")) return setError("Firm and nickname are required.");
     if (size === null || size <= 0) return setError("Enter an account size greater than zero.");
     if (maxDd === null || maxDd <= 0) return setError("Enter a maximum drawdown greater than zero.");
     if (text("dailyLoss") && (daily === null || daily <= 0)) return setError("Daily loss limit must be greater than zero, or left blank.");
@@ -192,7 +208,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
     const template: Omit<Account, "id" | "updatedAt"> = {
       nickname: text("nickname"),
       identifier: text("identifier") || text("nickname").toUpperCase().replace(/\s+/g, "-"),
-      firm: text("firm"),
+      firm,
       plan: text("plan") || "Custom",
       type,
       platform: text("platform") || "Not set",
@@ -218,7 +234,15 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
     <DialogContent title="Add accounts" description="Simulated demo accounts. Enter your own rule values; nothing is saved.">
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Prop firm"><Input name="firm" required placeholder="e.g. Example Futures" /></Field>
+          <Field label="Prop firm">
+            <Select name="firm" value={firmChoice} onChange={(e) => setFirmChoice(e.target.value)}>
+              {FIRM_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
+              <option value={OTHER_FIRM}>Other…</option>
+            </Select>
+          </Field>
+          {firmChoice === OTHER_FIRM ? (
+            <Field label="Firm name"><Input name="otherFirm" required placeholder="Type the firm’s name" autoFocus /></Field>
+          ) : null}
           <Field label="Plan"><Input name="plan" placeholder="e.g. 50K" /></Field>
           <Field label="Nickname"><Input name="nickname" required placeholder="e.g. Eval A" /></Field>
           <Field label="Account identifier" hint="Numbered automatically when adding several"><Input name="identifier" placeholder="Optional" /></Field>

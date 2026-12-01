@@ -11,7 +11,7 @@ import { cn, shortDate } from "@/lib/utils";
 
 export default function PayoutsPage() {
   const { ready, derived, today } = useDemo();
-  const funded = derived.filter((d) => d.payout && !d.account.archived && !d.account.failed);
+  const funded = derived.filter((d) => d.payout && !d.account.archived && !d.breached);
   const eligible = funded.filter((d) => d.payout!.status === "eligible_estimate");
   const unverifiable = funded.filter((d) => d.payout!.status === "unable_to_verify");
 
@@ -103,7 +103,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 function ScenarioCalculator() {
   const { derived, today } = useDemo();
-  const funded = derived.filter((d) => d.payout && !d.account.archived && !d.account.failed);
+  const funded = derived.filter((d) => d.payout && !d.account.archived && !d.breached);
   const [id, setId] = React.useState(funded[0]?.account.id ?? "");
   const [amount, setAmount] = React.useState("1000");
   const d = funded.find((x) => x.account.id === id) ?? funded[0];

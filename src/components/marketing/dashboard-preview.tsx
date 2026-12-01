@@ -22,9 +22,9 @@ export function DashboardPreview() {
 function Preview() {
   const { ready, derived, expenses, today } = useDemo();
   const [firm, setFirm] = React.useState<string | null>(null);
-  const firmNames = React.useMemo(() => [...new Set(derived.map((d) => d.account.firm))], [derived]);
+  const firmNames = React.useMemo(() => [...new Set(derived.filter((d) => !d.breached).map((d) => d.account.firm))], [derived]);
   const m = React.useMemo(() => (ready ? portfolioMetrics(derived, expenses, today, "90d", firm) : null), [ready, derived, expenses, today, firm]);
-  const rows = derived.filter((d) => !d.account.archived && (!firm || d.account.firm === firm)).slice(0, 5);
+  const rows = derived.filter((d) => !d.account.archived && !d.breached && (!firm || d.account.firm === firm)).slice(0, 5);
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-bg-2 shadow-[0_30px_80px_-40px_rgba(52,211,153,0.25)]">

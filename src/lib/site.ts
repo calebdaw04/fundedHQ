@@ -31,6 +31,19 @@ export const firms: FirmListing[] = [
   { name: "FundedNext Futures", manualTracking: true, ruleTemplate: "planned_unverified", automaticIntegration: "not_available" },
 ];
 
+/** Firms offered in firm pickers and filters. Users can also type any other firm. */
+export const FIRM_OPTIONS: string[] = [
+  "Alpha Funded",
+  "Alpha Futures",
+  "Apex Trader Funding",
+  "FundedNext Futures",
+  "Lucid Trading",
+  "My Funded Futures",
+  "Take Profit Trader",
+  "Topstep",
+  "Tradeify",
+];
+
 export interface Plan {
   id: "free" | "pro" | "elite";
   name: string;

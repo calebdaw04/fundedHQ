@@ -37,7 +37,7 @@ export default function RiskPage() {
   const rows = React.useMemo(
     () =>
       derived
-        .filter((d) => !d.account.archived && !d.account.failed)
+        .filter((d) => !d.account.archived && !d.breached)
         .map((d) => ({ d, dd: computeDrawdown(d.account.ledger, d.account.drawdownRules, { today, warningLevels: levels ?? DEFAULT_WARNING_LEVELS }) }))
         .sort((a, b) => a.dd.remainingShareBps - b.dd.remainingShareBps),
     [derived, today, levels],

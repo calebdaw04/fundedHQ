@@ -32,6 +32,11 @@ function series(today: IsoDate, n: number, seed: number, biasCents: number, volC
   });
 }
 
+/** Fixed P&L for the most recent trading days, oldest first. */
+function fixedSeries(today: IsoDate, pnls: Cents[]): DayRecord[] {
+  return tradingDaysBack(today, pnls.length).map((date, i) => ({ date, netPnl: pnls[i]!, trades: 4, winningTrades: pnls[i]! > 0 ? 3 : 1, source: "demo" }));
+}
+
 const trailing = (max: Cents, stopsAt: Cents | null, daily: Cents | null = null): DrawdownRuleSet => ({
   method: "eod_trailing",
   maxDrawdown: max,
@@ -179,6 +184,24 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       feesPaid: 28_000,
     }),
     account(today, {
+      nickname: "Lucid 50K",
+      identifier: "LUC-50K-FD-31",
+      firm: "Lucid Trading",
+      plan: "50K",
+      type: "sim_funded",
+      platform: "Not set",
+      purchaseDate: addDays(today, -30),
+      activationDate: addDays(today, -14),
+      accountSize: 5_000_000,
+      // Ends 20% from its floor: shows the high-risk state without being breached.
+      ledger: { startingBalance: 5_000_000, days: fixedSeries(today, [40_000, 25_000, -30_000, -45_000, 10_000, -60_000, -35_000]), payouts: [] },
+      drawdownRules: trailing(200_000, 5_000_000, 100_000),
+      payoutRules: illustrativePayout(),
+      profitTarget: null,
+      minTradingDaysToPass: null,
+      feesPaid: 19_900,
+    }),
+    account(today, {
       nickname: "TPT 50K eval",
       identifier: "TPT-50K-EV-09",
       firm: "Take Profit Trader",
@@ -195,7 +218,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       minTradingDaysToPass: 5,
       feesPaid: 17_000,
       failed: true,
-      notes: "Marked failed by the trader.",
+      notes: "Marked breached by the trader.",
     }),
   ];
 }

@@ -26,7 +26,7 @@ const STATUS_TEXT: Record<ConsistencyResult["status"], string> = {
 
 export default function ConsistencyPage() {
   const { ready, derived, today } = useDemo();
-  const accounts = derived.filter((d) => !d.account.archived);
+  const accounts = derived.filter((d) => !d.account.archived && !d.breached);
   const [id, setId] = React.useState<string>("");
   const d = accounts.find((a) => a.account.id === id) ?? accounts[0];
   if (!ready || !d) return <div className="h-72 animate-pulse rounded-lg bg-card" />;

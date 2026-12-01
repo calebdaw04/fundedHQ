@@ -58,7 +58,7 @@ export function portfolioMetrics(
   firm: string | null = null,
 ): PortfolioMetrics {
   const scoped = firm ? all.filter((d) => d.account.firm === firm) : all;
-  const active = scoped.filter((d) => !d.account.archived && !d.account.failed);
+  const active = scoped.filter((d) => !d.account.archived && !d.breached);
   const start = rangeStart(today, range);
   const wk = weekStart(today);
   const month = `${today.slice(0, 8)}01`;
@@ -95,7 +95,7 @@ export function portfolioMetrics(
     .slice(0, 5);
 
   const recent: ActivityItem[] = [];
-  for (const d of scoped) {
+  for (const d of active) {
     const last = d.account.ledger.days.at(-1);
     if (last) recent.push({ date: last.date, label: d.account.nickname, detail: "Trading day logged", tone: last.netPnl >= 0 ? "accent" : "loss" });
     for (const p of d.account.ledger.payouts) recent.push({ date: p.date, label: d.account.nickname, detail: "Payout recorded", tone: "accent" });
