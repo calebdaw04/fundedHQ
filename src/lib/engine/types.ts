@@ -1,5 +1,6 @@
 import type { Bps, Cents } from "./money";
 import type { IsoDate } from "./dates";
+import type { SplitSchedule } from "./split";
 
 /**
  * A rule value that may not be known yet.
@@ -91,8 +92,10 @@ export interface ConsistencyRuleSet {
 }
 
 export interface PayoutRuleSet {
-  /** Trader's share of a withdrawal, e.g. 9000 = 90%. */
+  /** Trader's share of a withdrawal, e.g. 9000 = 90%. Used when there is no splitSchedule. */
   profitSplitBps: Bps | null;
+  /** Tiered or conditional split (by payout number, or a first-amount allowance). Overrides profitSplitBps. */
+  splitSchedule?: SplitSchedule | null;
   minPayout: Requirement<Cents>;
   maxPayout: Requirement<Cents>;
   requiredTradingDays: Requirement<number>;

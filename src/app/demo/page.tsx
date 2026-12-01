@@ -78,7 +78,7 @@ export default function OverviewPage() {
               <Kpi tone="cash" label="Realized payouts received" value={<span className="num">{formatCents(m.cashReceived, { whole: true })}</span>} sub={`${formatCents(m.payoutsGross, { whole: true })} withdrawn before split`} />
               <Kpi tone="cash" label="Fees and expenses" value={<span className="num">{formatCents(m.feesPaid + m.otherExpenses, { whole: true })}</span>} sub="Evaluations, activations, resets, subscriptions" />
               <Kpi tone="cash" label="Lifetime net cash profit" value={<Pnl cents={m.lifetimeNetCash} />} sub="Received − fees − expenses, incl. breached accounts" />
-              <Kpi tone="cash" label="Estimated eligible payouts" value={<span className="num">{formatCents(m.eligibleTraderShare, { whole: true })}</span>} sub={`${m.eligibleCount} account(s) · your share · estimate`} />
+              <Kpi tone="cash" label="Estimated eligible payouts" value={<span className="num">{formatCents(m.eligibleTraderShare, { whole: true })}</span>} sub={`${m.eligibleCount} account(s) · what you receive after each firm’s split · estimate`} />
             </div>
           </section>
 

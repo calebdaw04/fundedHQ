@@ -1,8 +1,9 @@
-import { applyBps, assertCents, type Cents } from "./money";
+import { assertCents, type Cents } from "./money";
 import { addDays, addTradingDays, assertIsoDate, isWeekday, maxDate, type IsoDate } from "./dates";
 import { computeConsistency, consistencyPeriodDays, type ConsistencyResult } from "./consistency";
 import { computeDrawdown, type DrawdownResult } from "./drawdown";
 import type { AccountLedger, DrawdownRuleSet, PayoutRuleSet, Requirement, WarningLevels } from "./types";
+import { priorPayouts, splitForPayout, splitScheduleOf, validateSplitSchedule } from "./split";
 
 export type PayoutStatus =
   /** Every verifiable requirement is met. Still subject to the firm's approval. */
@@ -40,8 +41,10 @@ export interface PayoutEvaluation {
   maxWithdrawableNow: Cents;
   minPayout: Cents | null;
   maxPayout: Cents | null;
-  /** Trader's share of maxWithdrawableNow. */
+  /** Trader's share of maxWithdrawableNow, after the profit split. */
   estimatedTraderShare: Cents | null;
+  /** The split applied to the next payout, or null when unknown. */
+  profitSplit: { description: string; effectiveBps: number } | null;
   tradingDaysCompleted: number;
   tradingDaysRemaining: number | null;
   winningDaysCompleted: number;
@@ -67,7 +70,7 @@ const known = <T>(value: Requirement<T>): value is T => value !== null && value 
 
 function missingRules(rules: PayoutRuleSet): string[] {
   const missing: string[] = [];
-  if (rules.profitSplitBps === null) missing.push("Profit split");
+  if (splitScheduleOf(rules) === null) missing.push("Profit split");
   if (rules.minPayout === null) missing.push("Minimum payout");
   if (rules.maxPayout === null) missing.push("Maximum payout");
   if (rules.requiredTradingDays === null) missing.push("Required trading days");
@@ -81,6 +84,7 @@ function missingRules(rules: PayoutRuleSet): string[] {
 }
 
 function validatePayoutRules(rules: PayoutRuleSet): void {
+  if (rules.splitSchedule) validateSplitSchedule(rules.splitSchedule);
   if (rules.profitSplitBps !== null && (!Number.isInteger(rules.profitSplitBps) || rules.profitSplitBps < 0 || rules.profitSplitBps > 10_000)) {
     throw new RangeError("profit split must be between 0% and 100%");
   }
@@ -139,6 +143,7 @@ export function evaluatePayout(ctx: PayoutContext): PayoutEvaluation {
       minPayout: null,
       maxPayout: null,
       estimatedTraderShare: null,
+      profitSplit: null,
       tradingDaysCompleted: ctx.ledger.days.length,
       tradingDaysRemaining: null,
       winningDaysCompleted: 0,
@@ -264,7 +269,16 @@ export function evaluatePayout(ctx: PayoutContext): PayoutEvaluation {
     earliest = frequencyDate ? maxDate(byDays, frequencyDate) : byDays;
   }
 
-  const estimatedTraderShare = rules.profitSplitBps === null ? null : applyBps(maxWithdrawable, rules.profitSplitBps);
+  const schedule = splitScheduleOf(rules);
+  const nextSplit = schedule ? splitForPayout(schedule, priorPayouts(payouts), maxWithdrawable) : null;
+  const estimatedTraderShare = nextSplit ? nextSplit.traderShare : null;
+  const profitSplit = schedule
+    ? (() => {
+        // Describe the split that applies to the next payout, even when nothing is withdrawable yet.
+        const probe = splitForPayout(schedule, priorPayouts(payouts), Math.max(maxWithdrawable, 100));
+        return { description: nextSplit && maxWithdrawable > 0 ? nextSplit.description : probe.description, effectiveBps: probe.effectiveBps };
+      })()
+    : null;
 
   let status: PayoutStatus;
   if (drawdown.remainingCushion <= 0) status = "blocked_by_drawdown";
@@ -282,6 +296,7 @@ export function evaluatePayout(ctx: PayoutContext): PayoutEvaluation {
     minPayout,
     maxPayout,
     estimatedTraderShare,
+    profitSplit,
     tradingDaysCompleted,
     tradingDaysRemaining,
     winningDaysCompleted,
@@ -327,7 +342,10 @@ export function simulateWithdrawal(ctx: PayoutContext, amount: Cents): Withdrawa
     balanceAfter: after.balance,
     failureThresholdAfter: after.failureThreshold,
     remainingCushionAfter: after.remainingCushion,
-    traderShare: rules?.profitSplitBps != null ? applyBps(amount, rules.profitSplitBps) : null,
+    traderShare: (() => {
+      const schedule = splitScheduleOf(rules);
+      return schedule ? splitForPayout(schedule, priorPayouts(ctx.ledger.payouts), amount).traderShare : null;
+    })(),
     warnings,
   };
 }

@@ -64,7 +64,7 @@ function Preview() {
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4">
               <Stat label="Simulated P&L · 90d" value={<Pnl cents={m.rangePnl} />} />
               <Stat label="Cash payouts received" value={<span className="num">{formatCents(m.cashReceived, { whole: true })}</span>} />
-              <Stat label="Est. eligible (your share)" value={<span className="num">{formatCents(m.eligibleTraderShare, { whole: true })}</span>} />
+              <Stat label="Est. payout after split" value={<span className="num">{formatCents(m.eligibleTraderShare, { whole: true })}</span>} />
               <Stat label="Accounts at risk" value={<span className={cn("num", m.approaching.length ? "text-warn" : "")}>{m.approaching.length}</span>} />
             </div>
             <div className="mt-4">

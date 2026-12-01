@@ -1,5 +1,7 @@
 import {
+  cashReceivedFromPayouts,
   computeDrawdown,
+  splitScheduleOf,
   evaluatePayout,
   type AccountLedger,
   type AccountType,
@@ -101,11 +103,8 @@ export function deriveAccount(account: Account, today: IsoDate): DerivedAccount 
     : null;
   const days = account.ledger.days;
   const accountPnl = drawdown.balance - account.ledger.startingBalance;
-  const split = account.payoutRules?.profitSplitBps ?? null;
-  const cashReceived = account.ledger.payouts.reduce((sum, p) => {
-    if (p.netReceived != null) return sum + p.netReceived;
-    return split === null ? sum : sum + Math.round((p.grossAmount * split) / 10_000);
-  }, 0);
+  // Recorded net amounts first; otherwise the account's split schedule, in payout order.
+  const cashReceived = cashReceivedFromPayouts(account.ledger.payouts, splitScheduleOf(account.payoutRules)) ?? 0;
 
   const hitThreshold = drawdown.remainingCushion <= 0;
   const breachReason = hitThreshold ? "threshold" : drawdown.dailyLossBreachDate ? "daily_loss" : account.failed ? "manual" : null;

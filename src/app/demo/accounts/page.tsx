@@ -4,7 +4,19 @@ import * as React from "react";
 import { Archive, ArchiveRestore, Copy, MoreHorizontal, Plus, Trash2, Wallet, PencilLine, XCircle } from "lucide-react";
 import { useDemo } from "@/lib/demo/store";
 import { TYPE_LABEL, type Account, type DerivedAccount } from "@/lib/demo/model";
-import { formatCents, parseMoneyToCents, type AccountType, type DrawdownMethod, type PayoutRuleSet } from "@/lib/engine";
+import {
+  describeSplit,
+  formatCents,
+  parseMoneyToCents,
+  priorPayouts,
+  splitForPayout,
+  splitScheduleOf,
+  type AccountType,
+  type DrawdownMethod,
+  type PayoutRuleSet,
+  type SplitSchedule,
+} from "@/lib/engine";
+import { splitsForFirm } from "@/lib/firm-splits";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Card, Field, Input, Select } from "@/components/ui/primitives";
@@ -162,6 +174,23 @@ function RowMenu({ d, onOpen, dispatch }: { d: DerivedAccount; onOpen: (m: Modal
 }
 
 const OTHER_FIRM = "__other__";
+const CUSTOM_SPLIT = "custom";
+
+/** Payout rules with nothing confirmed yet: estimates show "Unable to verify". */
+const UNKNOWN_PAYOUT: PayoutRuleSet = {
+  profitSplitBps: null,
+  splitSchedule: null,
+  minPayout: null,
+  maxPayout: null,
+  requiredTradingDays: null,
+  requiredWinningDays: null,
+  minWinningDayProfit: null,
+  payoutFrequencyDays: null,
+  consistency: null,
+  safetyBuffer: null,
+  maxPayoutCount: null,
+  countsResetAfterPayout: false,
+};
 
 const ILLUSTRATIVE_PAYOUT: PayoutRuleSet = {
   profitSplitBps: 9_000,
@@ -184,10 +213,22 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
   const [firmChoice, setFirmChoice] = React.useState<string>(FIRM_OPTIONS[0] ?? "");
   const [hardDaily, setHardDaily] = React.useState<boolean>(Boolean(FIRM_NOTES[FIRM_OPTIONS[0] ?? ""]?.dailyLossHardBreach));
   const firmNote = FIRM_NOTES[firmChoice];
+  const firmSplits = splitsForFirm(firmChoice);
+  const [splitChoice, setSplitChoice] = React.useState<string>(firmSplits ? String(firmSplits.defaultPlan) : CUSTOM_SPLIT);
+  const [customSplit, setCustomSplit] = React.useState("90");
   const chooseFirm = (f: string) => {
     setFirmChoice(f);
     setHardDaily(Boolean(FIRM_NOTES[f]?.dailyLossHardBreach));
+    const fs = splitsForFirm(f);
+    setSplitChoice(fs ? String(fs.defaultPlan) : CUSTOM_SPLIT);
   };
+  const chosenSchedule: SplitSchedule | null =
+    splitChoice === CUSTOM_SPLIT
+      ? (() => {
+          const bps = Math.round(Number(customSplit) * 100);
+          return Number.isInteger(bps) && bps >= 0 && bps <= 10_000 && customSplit.trim() !== "" ? { kind: "flat", bps } : null;
+        })()
+      : firmSplits?.plans[Number(splitChoice)]?.schedule ?? null;
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -208,6 +249,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
     if (size === null || size <= 0) return setError("Enter an account size greater than zero.");
     if (maxDd === null || maxDd <= 0) return setError("Enter a maximum drawdown greater than zero.");
     if (text("dailyLoss") && (daily === null || daily <= 0)) return setError("Daily loss limit must be greater than zero, or left blank.");
+    if (type !== "evaluation" && chosenSchedule === null) return setError("Enter a profit split between 0% and 100%.");
     if (hardDaily && daily === null) return setError("Enter the daily loss limit, since hitting it is a hard breach for this account.");
     if (text("trailingStopsAt") && stopsAt === null) return setError("The trailing stop level must be a dollar amount.");
     if (!Number.isInteger(count) || count < 1 || count > 50) return setError("Create between 1 and 50 accounts at a time.");
@@ -216,7 +258,6 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
       nickname: text("nickname"),
       identifier: text("identifier") || text("nickname").toUpperCase().replace(/\s+/g, "-"),
       firm,
-      plan: text("plan") || "Custom",
       type,
       platform: text("platform") || "Not set",
       purchaseDate: today,
@@ -224,7 +265,15 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
       accountSize: size,
       ledger: { startingBalance: size, days: [], payouts: [] },
       drawdownRules: { method, maxDrawdown: maxDd, trailingStopsAt: stopsAt, dailyLossLimit: daily, basis: "balance", withdrawalResetsHighWater: false, dailyLossHardBreach: hardDaily && daily !== null },
-      payoutRules: type !== "evaluation" && f.get("illustrativePayout") ? ILLUSTRATIVE_PAYOUT : null,
+      payoutRules:
+        type === "evaluation"
+          ? null
+          : {
+              ...(f.get("illustrativePayout") ? ILLUSTRATIVE_PAYOUT : UNKNOWN_PAYOUT),
+              profitSplitBps: chosenSchedule?.kind === "flat" ? chosenSchedule.bps : null,
+              splitSchedule: chosenSchedule,
+            },
+      plan: text("plan") || (splitChoice !== CUSTOM_SPLIT ? firmSplits?.plans[Number(splitChoice)]?.plan ?? "Custom" : "Custom"),
       profitTarget: type === "evaluation" ? target : null,
       minTradingDaysToPass: type === "evaluation" && text("minDays") ? Number(text("minDays")) : null,
       feesPaid: Math.max(0, fees),
@@ -297,10 +346,26 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
             <Field label="Minimum trading days"><Input name="minDays" inputMode="numeric" defaultValue="5" /></Field>
           </div>
         ) : (
-          <label className="flex items-start gap-2 text-sm text-muted">
-            <input type="checkbox" name="illustrativePayout" defaultChecked className="mt-0.5 size-4 accent-[#34D399]" />
-            Use illustrative payout rules. Untick to see how an account with no payout rules shows “Unable to verify eligibility”.
-          </label>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Profit split (you keep)" hint={firmSplits ? `${firmSplits.source.kind === "official" ? "From" : "Reported by"} ${firmSplits.source.label}` : "No published split on file for this firm"}>
+                <Select value={splitChoice} onChange={(e) => setSplitChoice(e.target.value)}>
+                  {firmSplits?.plans.map((p, i) => (
+                    <option key={p.plan} value={String(i)}>{p.plan} — {describeSplit(p.schedule)}</option>
+                  ))}
+                  <option value={CUSTOM_SPLIT}>Custom %</option>
+                </Select>
+              </Field>
+              {splitChoice === CUSTOM_SPLIT ? (
+                <Field label="Your split (%)"><Input inputMode="decimal" value={customSplit} onChange={(e) => setCustomSplit(e.target.value)} /></Field>
+              ) : null}
+            </div>
+            {firmSplits?.caveat && splitChoice !== CUSTOM_SPLIT ? <p className="text-xs text-warn">{firmSplits.caveat}</p> : null}
+            <label className="flex items-start gap-2 text-sm text-muted">
+              <input type="checkbox" name="illustrativePayout" defaultChecked className="mt-0.5 size-4 accent-[#34D399]" />
+              Fill the other payout rules (minimums, buffer, days) with illustrative values. Untick to see how missing rules show “Unable to verify eligibility”.
+            </label>
+          </div>
         )}
         <Field label="Number of identical accounts" hint="Up to 50"><Input name="count" inputMode="numeric" defaultValue="1" className="max-w-32" /></Field>
         {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
@@ -359,6 +424,10 @@ function BalanceForm({ d, onDone }: { d: DerivedAccount; onDone: () => void }) {
 function PayoutForm({ d, onDone }: { d: DerivedAccount; onDone: () => void }) {
   const { dispatch, today } = useDemo();
   const [error, setError] = React.useState<string | null>(null);
+  const [gross, setGross] = React.useState(d.payout?.maxWithdrawableNow ? String(d.payout.maxWithdrawableNow / 100) : "");
+  const schedule = splitScheduleOf(d.account.payoutRules);
+  const grossCents = parseMoneyToCents(gross);
+  const expected = schedule && grossCents !== null && grossCents > 0 ? splitForPayout(schedule, priorPayouts(d.account.ledger.payouts), grossCents) : null;
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -375,9 +444,14 @@ function PayoutForm({ d, onDone }: { d: DerivedAccount; onDone: () => void }) {
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Date"><Input name="date" type="date" defaultValue={today} max={today} /></Field>
-          <Field label="Gross withdrawn ($)"><Input name="gross" inputMode="decimal" defaultValue={d.payout?.maxWithdrawableNow ? String(d.payout.maxWithdrawableNow / 100) : ""} /></Field>
-          <Field label="Cash received ($)" hint="Blank = gross × split"><Input name="net" inputMode="decimal" /></Field>
+          <Field label="Gross withdrawn ($)"><Input name="gross" inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} /></Field>
+          <Field label="Cash received ($)" hint={expected ? `Blank = ${formatCents(expected.traderShare)}` : "Blank = gross × split"}><Input name="net" inputMode="decimal" placeholder={expected ? (expected.traderShare / 100).toFixed(2) : undefined} /></Field>
         </div>
+        <p className="text-sm text-muted" aria-live="polite">
+          {expected
+            ? <>At a {expected.description} split you receive <span className="num font-medium text-accent">{formatCents(expected.traderShare)}</span>{schedule && schedule.kind !== "flat" ? ` (${describeSplit(schedule)})` : ""}.</>
+            : schedule ? "Enter the gross amount to see what you receive." : "This account has no profit split on file, so enter the cash you received."}
+        </p>
         {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>

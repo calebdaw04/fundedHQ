@@ -1,11 +1,13 @@
 import { addDays, isWeekday, type Cents, type DayRecord, type DrawdownRuleSet, type IsoDate, type PayoutRuleSet } from "@/lib/engine";
 import type { Account } from "./model";
+import { splitsForFirm } from "@/lib/firm-splits";
 
 /**
  * Fictional demo accounts. Firm names identify the kind of account only; every
  * rule value below is ILLUSTRATIVE and is not any firm's actual rule.
  */
-export const DEMO_RULES_NOTICE = "Demo rule values are illustrative and are not any prop firm's actual rules.";
+export const DEMO_RULES_NOTICE =
+  "Demo accounts are fictional. Profit splits use each firm's published split; other rule values are illustrative.";
 
 function rng(seed: number) {
   let s = seed;
@@ -62,6 +64,13 @@ const illustrativePayout = (overrides: Partial<PayoutRuleSet> = {}): PayoutRuleS
   ...overrides,
 });
 
+/** The firm's published split for a plan (see src/lib/firm-splits.ts). */
+function publishedSplit(firm: string, planIndex?: number): Pick<PayoutRuleSet, "profitSplitBps" | "splitSchedule"> {
+  const f = splitsForFirm(firm);
+  const schedule = f?.plans[planIndex ?? f.defaultPlan]?.schedule ?? null;
+  return { profitSplitBps: schedule?.kind === "flat" ? schedule.bps : null, splitSchedule: schedule };
+}
+
 let counter = 0;
 export const newId = () => `demo-${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
@@ -93,7 +102,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
         payouts: [{ id: newId(), date: apexPayoutDate, grossAmount: 100_000, netReceived: null, deductedFromBalance: true }],
       },
       drawdownRules: trailing(250_000, 5_010_000),
-      payoutRules: illustrativePayout(),
+      payoutRules: illustrativePayout(publishedSplit("Apex Trader Funding")),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 25_200,
@@ -110,7 +119,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: series(today, 22, 8, 7_000, 60_000), payouts: [] },
       drawdownRules: trailing(250_000, 5_010_000),
-      payoutRules: illustrativePayout(),
+      payoutRules: illustrativePayout(publishedSplit("Apex Trader Funding")),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 25_200,
@@ -144,7 +153,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: mffDays, payouts: [] },
       drawdownRules: trailing(200_000, 5_000_000, 100_000),
-      payoutRules: illustrativePayout({ payoutFrequencyDays: 14, consistency: { maxLargestDayBps: 4_000, period: "since_last_payout", qualifyingDayMinimum: 0 } }),
+      payoutRules: illustrativePayout({ ...publishedSplit("My Funded Futures"), payoutFrequencyDays: 14, consistency: { maxLargestDayBps: 4_000, period: "since_last_payout", qualifyingDayMinimum: 0 } }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 22_800,
@@ -161,11 +170,12 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: liveDays, payouts: [] },
       drawdownRules: { ...trailing(200_000, 5_000_000), method: "static" },
-      payoutRules: illustrativePayout({ safetyBuffer: null }),
+      // Plan not recorded, so the split is unknown (as is the safety buffer).
+      payoutRules: illustrativePayout({ profitSplitBps: null, splitSchedule: null, safetyBuffer: null }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 0,
-      notes: "Safety buffer not yet confirmed, so payout eligibility shows as unable to verify.",
+      notes: "Plan and safety buffer not recorded yet, so the split and payout eligibility show as unknown.",
     }),
     account(today, {
       nickname: "TPT 25K",
@@ -179,7 +189,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 2_500_000,
       ledger: { startingBalance: 2_500_000, days: tptDays, payouts: [] },
       drawdownRules: trailing(150_000, 2_500_000),
-      payoutRules: illustrativePayout({ profitSplitBps: 8_000, requiredWinningDays: "none", requiredTradingDays: "none", consistency: "none", safetyBuffer: 50_000, minPayout: 25_000 }),
+      payoutRules: illustrativePayout({ ...publishedSplit("Take Profit Trader"), requiredWinningDays: "none", requiredTradingDays: "none", consistency: "none", safetyBuffer: 50_000, minPayout: 25_000 }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 28_000,
@@ -197,7 +207,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       // Ends 20% from its floor: shows the high-risk state without being breached.
       ledger: { startingBalance: 5_000_000, days: fixedSeries(today, [40_000, 25_000, -30_000, -45_000, 10_000, -60_000, -35_000]), payouts: [] },
       drawdownRules: trailing(200_000, 5_000_000, 100_000),
-      payoutRules: illustrativePayout(),
+      payoutRules: illustrativePayout(publishedSplit("Lucid Trading")),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 19_900,

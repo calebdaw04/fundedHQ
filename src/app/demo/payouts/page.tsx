@@ -3,8 +3,20 @@
 import * as React from "react";
 import { Check, X, AlertTriangle } from "lucide-react";
 import { useDemo } from "@/lib/demo/store";
-import { formatBps, formatCents, parseMoneyToCents, PAYOUT_DISCLAIMER, simulateWithdrawal, type WithdrawalScenario } from "@/lib/engine";
-import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
+import {
+  describeSplit,
+  formatBps,
+  formatCents,
+  parseMoneyToCents,
+  PAYOUT_DISCLAIMER,
+  priorPayouts,
+  simulateWithdrawal,
+  splitForPayout,
+  splitScheduleOf,
+  type WithdrawalScenario,
+} from "@/lib/engine";
+import { FIRM_SPLITS } from "@/lib/firm-splits";
+import { Badge, Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { Kpi, PageHeader, EmptyState } from "@/components/app/page-header";
 import { AccountTypeBadge, PayoutBadge, Pnl } from "@/components/app/status";
 import { TYPE_SHORT } from "@/lib/demo/model";
@@ -27,7 +39,7 @@ export default function PayoutsPage() {
             <Kpi label="Estimated eligible accounts" value={<span className="num">{eligible.length}</span>} />
             <Kpi label="Not yet eligible" value={<span className="num">{funded.length - eligible.length - unverifiable.length}</span>} />
             <Kpi label="Unable to verify" value={<span className={cn("num", unverifiable.length && "text-warn")}>{unverifiable.length}</span>} sub="Missing rules or data" />
-            <Kpi tone="cash" label="Estimated payout · your share" value={<span className="num">{formatCents(eligible.reduce((s, d) => s + (d.payout!.estimatedTraderShare ?? 0), 0), { whole: true })}</span>} sub="Estimate, before firm approval" />
+            <Kpi tone="cash" label="You’d receive · after profit split" value={<span className="num">{formatCents(eligible.reduce((s, d) => s + (d.payout!.estimatedTraderShare ?? 0), 0), { whole: true })}</span>} sub="Estimate, before firm approval" />
           </div>
 
           <ScenarioCalculator />
@@ -54,7 +66,9 @@ export default function PayoutsPage() {
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
                       <Stat label="Balance" value={formatCents(p.balance)} />
                       <Stat label="Required balance" value={p.requiredBalance === null ? "Unknown" : formatCents(p.requiredBalance)} hint={p.safetyBuffer !== null ? `Includes ${formatCents(p.safetyBuffer, { whole: true })} buffer` : undefined} />
-                      <Stat label="Withdrawable now" value={formatCents(p.maxWithdrawableNow)} hint={p.estimatedTraderShare !== null ? `${formatCents(p.estimatedTraderShare)} your share` : undefined} />
+                      <Stat label="Withdrawable now (gross)" value={formatCents(p.maxWithdrawableNow)} />
+                      <Stat label="Profit split" value={p.profitSplit ? p.profitSplit.description : "Unknown"} hint={(() => { const s = splitScheduleOf(d.account.payoutRules); return s && s.kind !== "flat" ? describeSplit(s) : undefined; })()} />
+                      <Stat label="You receive" value={p.estimatedTraderShare === null ? "Unknown" : formatCents(p.estimatedTraderShare)} hint={p.estimatedTraderShare !== null && p.maxWithdrawableNow > 0 ? `${formatCents(p.maxWithdrawableNow)} × split` : undefined} accent={p.status === "eligible_estimate"} />
                       <Stat label="Minimum payout" value={p.minPayout === null ? "Unknown" : formatCents(p.minPayout, { whole: true })} />
                       <Stat label="Maximum payout" value={p.maxPayout === null ? (d.account.payoutRules?.maxPayout === "none" ? "No cap" : "Unknown") : formatCents(p.maxPayout, { whole: true })} />
                       <Stat label="Earliest estimated date" value={p.earliestEstimatedDate ? shortDate(p.earliestEstimatedDate) : "—"} hint="Assumes each remaining day qualifies" />
@@ -86,17 +100,65 @@ export default function PayoutsPage() {
               );
             })}
           </div>
+
+          <FirmSplitTable />
         </>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function FirmSplitTable() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Profit split by firm</CardTitle>
+        <span className="text-xs text-subtle">Used as the default for new accounts · checked {FIRM_SPLITS[0]?.checkedOn}</span>
+      </CardHeader>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="border-b border-line text-left text-xs text-subtle">
+            <tr>
+              <th className="px-4 py-2.5 font-medium">Firm</th>
+              <th className="px-3 py-2.5 font-medium">Plan</th>
+              <th className="px-3 py-2.5 font-medium">You keep</th>
+              <th className="px-3 py-2.5 font-medium">Source</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {FIRM_SPLITS.map((f) =>
+              f.plans.map((plan, i) => (
+                <tr key={`${f.firm}-${plan.plan}`}>
+                  <td className="px-4 py-2.5 font-medium">{i === 0 ? f.firm : ""}</td>
+                  <td className="px-3 py-2.5 text-muted">{plan.plan}{plan.note ? <div className="text-[11px] text-subtle">{plan.note}</div> : null}</td>
+                  <td className="num px-3 py-2.5">{describeSplit(plan.schedule)}</td>
+                  <td className="px-3 py-2.5 text-xs">
+                    {i === 0 ? (
+                      <>
+                        <a href={f.source.url} target="_blank" rel="noreferrer" className="text-muted underline underline-offset-2 hover:text-fg">{f.source.label}</a>{" "}
+                        <Badge tone={f.source.kind === "official" ? "accent" : "warn"}>{f.source.kind === "official" ? "Official" : "Third-party"}</Badge>
+                        {f.caveat ? <div className="mt-1 text-[11px] text-warn">{f.caveat}</div> : null}
+                      </>
+                    ) : null}
+                  </td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-line px-4 py-3 text-[11px] text-subtle">
+        Splits change often and can depend on when you bought the account. Third-party figures come from review sites; confirm them in your firm’s dashboard. Each account keeps its own split, so you can override it.
+      </p>
+    </Card>
+  );
+}
+
+function Stat({ label, value, hint, accent = false }: { label: string; value: string; hint?: string; accent?: boolean }) {
   return (
     <div>
       <dt className="text-[11px] text-subtle">{label}</dt>
-      <dd className="num mt-0.5 font-medium">{value}</dd>
+      <dd className={cn("num mt-0.5 font-medium", accent && "text-accent")}>{value}</dd>
       {hint ? <dd className="text-[11px] text-subtle">{hint}</dd> : null}
     </div>
   );
@@ -142,7 +204,7 @@ function ScenarioCalculator() {
                 <Kpi label="Balance after" value={<span className="num text-base">{formatCents(scenario.balanceAfter)}</span>} />
                 <Kpi label="Threshold after" value={<span className="num text-base">{formatCents(scenario.failureThresholdAfter)}</span>} />
                 <Kpi label="Cushion after" value={<span className={cn("num text-base", scenario.remainingCushionAfter <= 0 && "text-loss")}>{formatCents(scenario.remainingCushionAfter)}</span>} sub={`Now ${formatCents(d.drawdown.remainingCushion)}`} />
-                <Kpi label="Your share" value={<span className="num text-base">{scenario.traderShare === null ? "Unknown" : formatCents(scenario.traderShare)}</span>} />
+                <Kpi label="You’d receive" value={<span className="num text-base text-accent">{scenario.traderShare === null ? "Unknown" : formatCents(scenario.traderShare)}</span>} sub={(() => { const s = splitScheduleOf(d.account.payoutRules); return s && cents ? `Split: ${splitForPayout(s, priorPayouts(d.account.ledger.payouts), cents).description}` : "Split unknown"; })()} />
               </div>
               {scenario.warnings.length ? (
                 <ul className="space-y-1 text-sm text-warn">{scenario.warnings.map((w) => <li key={w} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{w}</li>)}</ul>

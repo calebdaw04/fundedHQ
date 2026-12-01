@@ -6,3 +6,4 @@ export * from "./consistency";
 export * from "./payout";
 export * from "./risk";
 export * from "./rules";
+export * from "./split";
