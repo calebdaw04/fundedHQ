@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Archive, ArchiveRestore, Copy, MoreHorizontal, Plus, Settings2, Trash2, Wallet, PencilLine, XCircle } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Archive, ArchiveRestore, Copy, MoreHorizontal, Plus, Settings2, Trash2, Upload, Wallet, PencilLine, XCircle } from "lucide-react";
 import { AccountForm } from "./account-form";
 import { useWorkspace } from "@/lib/workspace/context";
 import type { ActionResult } from "@/lib/validation/result";
@@ -39,7 +41,7 @@ async function run(result: Promise<ActionResult>, onError: (msg: string) => void
 
 /** `initialAdd` opens the add form, for "Add account" links (…/accounts?add=1). */
 export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
-  const { ready, derived, actions, mode } = useWorkspace();
+  const { ready, derived, actions, mode, basePath } = useWorkspace();
   const [modal, setModal] = React.useState<Modal>(initialAdd ? { kind: "add" } : null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
@@ -57,7 +59,12 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
       <PageHeader
         title="My Accounts"
         description="Create, update, duplicate, archive and delete accounts. Breached accounts are hidden here and removed from the dashboard."
-        actions={<Button size="sm" className="h-9" onClick={() => setModal({ kind: "add" })}><Plus /> Add accounts</Button>}
+        actions={
+          <>
+            <Button asChild variant="secondary" size="sm" className="h-9"><Link href={`${basePath}/import`}><Upload /> Import CSV</Link></Button>
+            <Button size="sm" className="h-9" onClick={() => setModal({ kind: "add" })}><Plus /> Add accounts</Button>
+          </>
+        }
       />
       {notice ? (
         <p role="alert" className="flex items-start justify-between gap-3 rounded-md border border-loss/30 bg-loss/10 px-3 py-2 text-sm text-loss">
@@ -164,7 +171,8 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
 const MENU_WIDTH = 208;
 
 function RowMenu({ d, onOpen, onError }: { d: DerivedAccount; onOpen: (m: Modal) => void; onError: (msg: string) => void }) {
-  const { actions } = useWorkspace();
+  const { actions, basePath } = useWorkspace();
+  const router = useRouter();
   const [pos, setPos] = React.useState<{ top: number; left: number } | null>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
@@ -234,6 +242,7 @@ function RowMenu({ d, onOpen, onError }: { d: DerivedAccount; onOpen: (m: Modal)
             >
               {item(<PencilLine />, "Update balance / P&L", () => onOpen({ kind: "balance", d }))}
               {item(<Settings2 />, "Edit account and rules", () => onOpen({ kind: "edit", d }))}
+              {item(<Upload />, "Import CSV", () => router.push(`${basePath}/import?account=${encodeURIComponent(id)}`))}
               {d.account.type !== "evaluation" ? item(<Wallet />, "Record payout", () => onOpen({ kind: "payout", d })) : null}
               {item(<Copy />, "Duplicate", () => void run(actions.duplicate(id), onError))}
               {d.breachReason === "threshold" || d.breachReason === "daily_loss" ? null : item(<XCircle />, d.account.failed ? "Mark not breached" : "Mark breached", () => void run(actions.setBreached(id, !d.account.failed), onError))}

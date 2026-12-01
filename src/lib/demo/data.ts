@@ -233,9 +233,14 @@ export function createDemoAccounts(today: IsoDate): Account[] {
   ];
 }
 
-export function createDemoExpenses(today: IsoDate): Expense[] {
-  return [
-    { id: newId(), date: addDays(today, -28), category: "platform_subscription", description: "Charting platform (monthly)", amount: 9_900 },
-    { id: newId(), date: addDays(today, -28), category: "market_data", description: "CME bundle (monthly)", amount: 3_900 },
+/** Fictional demo costs: each account's fees (as fee expenses) plus a few subscriptions. */
+export function createDemoExpenses(today: IsoDate, accounts: readonly Account[]): Expense[] {
+  const fees: Expense[] = accounts
+    .filter((a) => a.feesPaid > 0)
+    .map((a) => ({ id: newId(), date: a.purchaseDate, category: "evaluation_fee", description: `${a.nickname} evaluation`, amount: a.feesPaid, accountId: a.id }));
+  const monthly = (daysAgo: number): Expense[] => [
+    { id: newId(), date: addDays(today, -daysAgo), category: "platform_subscription", description: "Charting platform (monthly)", amount: 9_900, accountId: null },
+    { id: newId(), date: addDays(today, -daysAgo), category: "market_data", description: "CME bundle (monthly)", amount: 3_900, accountId: null },
   ];
+  return [...fees, ...monthly(58), ...monthly(28)];
 }

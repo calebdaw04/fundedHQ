@@ -16,6 +16,7 @@ import {
   setBreachedAction,
   updateAccountAction,
 } from "@/app/app/actions";
+import { addExpenseAction, deleteExpenseAction, importCsvAction, updateExpenseAction } from "@/app/app/data-actions";
 
 const noopSubscribe = () => () => {};
 
@@ -50,6 +51,10 @@ export function LiveWorkspaceProvider({
       setArchived: (id, archived) => setArchivedAction(id, archived),
       setBreached: (id, breached) => setBreachedAction(id, breached),
       remove: (id) => deleteAccountAction(id),
+      addExpense: (input) => addExpenseAction(input),
+      updateExpense: (id, input) => updateExpenseAction(id, input),
+      removeExpense: (id) => deleteExpenseAction(id),
+      importCsv: (id, payload) => importCsvAction(id, payload),
     }),
     [],
   );

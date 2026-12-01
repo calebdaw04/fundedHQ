@@ -4,7 +4,8 @@ import * as React from "react";
 import { compareDates, type Cents, type DayRecord, type IsoDate } from "@/lib/engine";
 import { localToday } from "@/lib/utils";
 import { createDemoAccounts, createDemoExpenses, newId } from "./data";
-import { deriveAccount, type Account, type DerivedAccount, type Expense } from "./model";
+import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense } from "./model";
+import type { ImportPayload } from "@/lib/import/types";
 import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "@/lib/workspace/context";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ActionResult } from "@/lib/validation/result";
@@ -29,6 +30,10 @@ type Action =
   | { type: "archive"; id: string; archived: boolean }
   | { type: "markFailed"; id: string; failed: boolean }
   | { type: "remove"; id: string }
+  | { type: "addExpense"; expense: Omit<Expense, "id"> }
+  | { type: "updateExpense"; id: string; expense: Omit<Expense, "id"> }
+  | { type: "removeExpense"; id: string }
+  | { type: "import"; accountId: string; payload: ImportPayload }
   | { type: "reset" };
 
 function touch(a: Account): Account {
@@ -38,6 +43,18 @@ function touch(a: Account): Account {
 function upsertDay(days: readonly DayRecord[], date: IsoDate, netPnl: Cents): DayRecord[] {
   const rest = days.filter((d) => d.date !== date);
   return [...rest, { date, netPnl, source: "manual" as const }].sort((a, b) => compareDates(a.date, b.date));
+}
+
+/**
+ * In the demo each date holds one record, so an imported day simply replaces
+ * whatever was there (imports outrank manual entries, as in the app).
+ */
+function mergeImportedDays(days: readonly DayRecord[], payload: ImportPayload): DayRecord[] {
+  const imported = new Set(payload.days.map((d) => d.date));
+  return [
+    ...days.filter((d) => !imported.has(d.date)),
+    ...payload.days.map((d) => ({ date: d.date, netPnl: d.netPnl, trades: d.trades, winningTrades: d.winningTrades, source: "csv_import" as const })),
+  ].sort((a, b) => compareDates(a.date, b.date));
 }
 
 function reducer(state: DemoState, action: Action): DemoState {
@@ -55,7 +72,10 @@ function reducer(state: DemoState, action: Action): DemoState {
         identifier: count > 1 ? `${action.template.identifier}-${String(i + 1).padStart(2, "0")}` : action.template.identifier,
         updatedAt: new Date().toISOString(),
       }));
-      return { ...state, accounts: [...state.accounts, ...created] };
+      const fees: Expense[] = action.template.feesPaid > 0
+        ? created.map((a) => ({ id: newId(), date: a.purchaseDate || state.today, category: "evaluation_fee", description: `${a.nickname} fees`, amount: action.template.feesPaid, accountId: a.id }))
+        : [];
+      return { ...state, accounts: [...state.accounts, ...created], expenses: [...state.expenses, ...fees] };
     }
     case "update":
       // Keep the account's history; replace its details and rules.
@@ -107,14 +127,28 @@ function reducer(state: DemoState, action: Action): DemoState {
     case "markFailed":
       return map(action.id, (a) => ({ ...a, failed: action.failed }));
     case "remove":
-      return { ...state, accounts: state.accounts.filter((a) => a.id !== action.id) };
+      // Like the database: the account's expenses stay, unlinked from it.
+      return {
+        ...state,
+        accounts: state.accounts.filter((a) => a.id !== action.id),
+        expenses: state.expenses.map((e) => (e.accountId === action.id ? { ...e, accountId: null } : e)),
+      };
+    case "addExpense":
+      return { ...state, expenses: [...state.expenses, { ...action.expense, id: newId() }] };
+    case "updateExpense":
+      return { ...state, expenses: state.expenses.map((e) => (e.id === action.id ? { ...action.expense, id: e.id } : e)) };
+    case "removeExpense":
+      return { ...state, expenses: state.expenses.filter((e) => e.id !== action.id) };
+    case "import":
+      return map(action.accountId, (a) => ({ ...a, dataSource: "csv_import", ledger: { ...a.ledger, days: mergeImportedDays(a.ledger.days, action.payload) } }));
     case "reset":
       return initialState(state.today);
   }
 }
 
 function initialState(today: IsoDate): DemoState {
-  return { today, accounts: createDemoAccounts(today), expenses: createDemoExpenses(today) };
+  const accounts = createDemoAccounts(today);
+  return { today, accounts, expenses: createDemoExpenses(today, accounts) };
 }
 
 interface DemoContextValue {
@@ -167,10 +201,13 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
     dispatch({ type: "init", today: localToday() });
   }, []);
 
-  const derived = React.useMemo(
-    () => (state ? state.accounts.map((a) => deriveAccount(a, state.today)) : []),
-    [state],
-  );
+  // An account's fees paid always comes from its fee expenses.
+  const accounts = React.useMemo(() => {
+    if (!state) return [];
+    const fees = feesByAccount(state.expenses, new Set(state.accounts.map((a) => a.id)));
+    return state.accounts.map((a) => ({ ...a, feesPaid: fees.get(a.id) ?? 0 }));
+  }, [state]);
+  const derived = React.useMemo(() => (state ? accounts.map((a) => deriveAccount(a, state.today)) : []), [state, accounts]);
 
   const derivedRef = React.useRef(derived);
   React.useEffect(() => {
@@ -192,6 +229,13 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
       setArchived: async (id, archived) => (dispatch({ type: "archive", id, archived }), OK),
       setBreached: async (id, failed) => (dispatch({ type: "markFailed", id, failed }), OK),
       remove: async (id) => (dispatch({ type: "remove", id }), OK),
+      addExpense: async (expense) => (dispatch({ type: "addExpense", expense }), OK),
+      updateExpense: async (id, expense) => (dispatch({ type: "updateExpense", id, expense }), OK),
+      removeExpense: async (id) => (dispatch({ type: "removeExpense", id }), OK),
+      importCsv: async (accountId, payload) => {
+        dispatch({ type: "import", accountId, payload });
+        return { ok: true, data: { days: payload.days.length, trades: payload.trades.length } };
+      },
     }),
     [],
   );
@@ -199,7 +243,7 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
   const value: DemoContextValue = {
     ready: state !== null,
     today: state?.today ?? "",
-    accounts: state?.accounts ?? [],
+    accounts,
     derived,
     expenses: state?.expenses ?? [],
     dispatch: dispatch as React.Dispatch<Action>,

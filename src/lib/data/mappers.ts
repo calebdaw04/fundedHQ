@@ -1,5 +1,5 @@
 import type { DataSource, DayRecord, IsoDate, PayoutRecord, PayoutRuleSet } from "@/lib/engine";
-import type { Account, Expense, ExpenseCategory } from "@/lib/demo/model";
+import { ACCOUNT_FEE_CATEGORIES, feesByAccount, type Account, type Expense, type ExpenseCategory } from "@/lib/demo/model";
 import { payoutRulesSchema, type AccountDraft } from "@/lib/validation/account";
 
 /** Rows as returned by Supabase (snake_case, cents as numbers). */
@@ -64,8 +64,11 @@ export interface ExpenseRow {
   incurred_on: string;
 }
 
-/** Fee categories that belong to a specific account (rolled into the account's fees paid). */
-export const ACCOUNT_FEE_CATEGORIES: ExpenseCategory[] = ["evaluation_fee", "activation_fee", "reset_fee", "monthly_account_fee"];
+export { ACCOUNT_FEE_CATEGORIES };
+
+export function expenseFromRow(e: ExpenseRow): Expense {
+  return { id: e.id, date: e.incurred_on, category: e.category, description: e.description ?? "", amount: e.amount_cents, accountId: e.account_id };
+}
 
 const SOURCE_PRIORITY: Record<DataSource, number> = { integration: 3, csv_import: 2, manual: 1, demo: 0 };
 
@@ -168,18 +171,12 @@ export function buildWorkspace(
   const days = mergeDailyRows(daily);
   const payoutsBy = new Map<string, PayoutRow[]>();
   for (const p of payouts) payoutsBy.set(p.account_id, [...(payoutsBy.get(p.account_id) ?? []), p]);
-  const feesBy = new Map<string, number>();
-  const general: Expense[] = [];
-  for (const e of expenses) {
-    if (e.account_id && ACCOUNT_FEE_CATEGORIES.includes(e.category)) {
-      feesBy.set(e.account_id, (feesBy.get(e.account_id) ?? 0) + e.amount_cents);
-    } else {
-      general.push({ id: e.id, date: e.incurred_on, category: e.category, description: e.description ?? "", amount: e.amount_cents });
-    }
-  }
+  // Every expense is returned; an account's fees paid is the sum of its fee expenses.
+  const all = expenses.map(expenseFromRow);
+  const feesBy = feesByAccount(all, new Set(accounts.map((a) => a.id)));
   return {
     accounts: accounts.map((a) => accountFromRows(a, days.get(a.id) ?? [], payoutsBy.get(a.id) ?? [], feesBy.get(a.id) ?? 0)),
-    expenses: general,
+    expenses: all,
   };
 }
 

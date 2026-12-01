@@ -112,16 +112,32 @@ export function priorPayouts(payouts: readonly PayoutRecord[]): PriorPayouts {
  * when there is one, otherwise the schedule applied in date order.
  */
 export function cashReceivedFromPayouts(payouts: readonly PayoutRecord[], schedule: SplitSchedule | null): Cents | null {
-  const sorted = [...payouts].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   let total = 0;
-  let count = 0;
-  let gross = 0;
-  for (const p of sorted) {
-    if (p.netReceived != null) total += p.netReceived;
-    else if (schedule) total += splitForPayout(schedule, { count, grossTotal: gross }, p.grossAmount).traderShare;
-    else return null;
-    count += 1;
-    gross += p.grossAmount;
+  for (const { cash } of cashPerPayout(payouts, schedule)) {
+    if (cash === null) return null;
+    total += cash;
   }
   return total;
+}
+
+/**
+ * Cash from each payout, in date order: the recorded net amount, otherwise the
+ * split schedule applied in payout order, otherwise null (unknown).
+ */
+export function cashPerPayout(payouts: readonly PayoutRecord[], schedule: SplitSchedule | null): { payout: PayoutRecord; cash: Cents | null; estimated: boolean }[] {
+  const sorted = [...payouts].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  let count = 0;
+  let gross = 0;
+  return sorted.map((p) => {
+    let cash: Cents | null = null;
+    let estimated = false;
+    if (p.netReceived != null) cash = p.netReceived;
+    else if (schedule) {
+      cash = splitForPayout(schedule, { count, grossTotal: gross }, p.grossAmount).traderShare;
+      estimated = true;
+    }
+    count += 1;
+    gross += p.grossAmount;
+    return { payout: p, cash, estimated };
+  });
 }

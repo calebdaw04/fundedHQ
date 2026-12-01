@@ -4,7 +4,7 @@
 
 FundedHQ is a prop firm account management platform for futures day traders: every evaluation and funded account in one place, with drawdown monitoring, payout eligibility estimates, consistency tracking and real trading-business profitability.
 
-> Status: Milestone 1 (landing page and interactive demo) and the calculation engine are built. Accounts, billing and the other sections are in progress. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
+> Status: Milestones 1, 2 and 4 are built (landing page and demo; sign-in and saved accounts; calendar, expenses, analytics and CSV import), as is the calculation engine. The Firm Rules page, billing, notifications and the admin area are still to come. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
 
 ## Tech stack
 
@@ -57,9 +57,14 @@ src/
     ui/                 Buttons, cards, inputs, dialog, badges, meters
     marketing/          Landing page sections, header, footer
     app/                Workspace sidebar, KPIs, charts, status badges
+    workspace/          Screens shared by /demo and /app (overview, accounts, calendar, expenses, analytics, import…)
   lib/
     engine/             Pure calculation engine (no React, integer cents) + tests
+    analytics/          Calendar, day statistics, cashflow and CSV export (pure) + tests
+    import/             CSV parsing, column mapping, validation and import preview + tests
+    data/               Database row mappers and server-side data loading
     demo/               Fictional demo data, in-memory store, portfolio metrics
+    workspace/          Workspace context: the demo store and the signed-in app share one interface
     site.ts             Firms, plans, FAQ copy
 e2e/                    Playwright specs
 supabase/migrations/    Database migrations (Milestone 2)
@@ -74,6 +79,12 @@ All money is integer cents (`Cents`); percentages are basis points (`10_000` = 1
 - **Consistency** — largest qualifying profitable day ÷ net profit, with exact boundaries and correct handling of zero or negative net profit.
 - **Position risk** — CME tick specifications for NQ, MNQ, ES, MES, YM, MYM, RTY, M2K, GC, MGC, CL, MCL. Stop orders never guarantee a maximum loss.
 - **Rule versions** — accounts resolve to the rule version for their firm, plan, type and purchase date, and historical accounts keep their version unless migrated.
+
+## Calendar, expenses, analytics and CSV import
+
+- **Expenses are the single record of costs.** An account’s *fees paid* is the sum of the fee expenses (evaluation, activation, reset, monthly account fees) linked to it, so the Overview, Expenses page and per-account figures always agree and nothing is counted twice. Deleting an account keeps its expenses, unlinked.
+- **Cashflow** uses real money only: cash received from payouts (the recorded net amount, or the amount worked out from the account’s profit split, flagged as an estimate; payouts with neither are left out and called out), against fees and expenses. Return on costs = net cash ÷ costs. No tax-deductibility claims.
+- **CSV import** reads any comma, semicolon or tab-separated export. You match the columns (one row per day, or one row per trade summed into days), pick the date order if the file is ambiguous, and review a preview before anything is saved. Every bad row is listed by line number; you fix the file or explicitly skip those rows. Trades with a repeated ID are skipped. Imported days are stored with source `csv_import`; for a date that also has a manual entry the import is shown and the manual entry kept, so nothing is double-counted; re-importing skips days already imported unless you choose to replace them. Dates are taken as written in the file, with no time-zone conversion. FundedHQ doesn’t assume any platform’s export layout.
 
 Firm rules are never hardcoded or invented. Templates record their official source and last verification date and stay *unverified* until checked.
 

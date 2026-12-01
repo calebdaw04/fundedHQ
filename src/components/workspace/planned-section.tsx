@@ -4,9 +4,6 @@ import { navHref, WORKSPACE_NAV } from "@/components/app/nav";
 import { Button } from "@/components/ui/button";
 
 const DESCRIPTIONS: Record<string, string> = {
-  calendar: "A monthly calendar of daily net P&L, winning and losing days, trade counts, payout and activation dates, filterable by account and firm, with manual entries and CSV imports that never double-count.",
-  expenses: "Record evaluation, activation, reset and monthly fees, platform and market-data subscriptions and other costs, and see gross payouts, net cash profit and return on fees by month, firm and account.",
-  analytics: "Profitability by month, firm and account, and portfolio reporting across your whole account stack.",
   rules: "A versioned library of firm rule templates with official source links, verification dates and per-account overrides.",
   notifications: "In-app and email alerts for drawdown and daily-loss proximity, estimated payout eligibility, consistency, stale data and rule updates.",
   billing: "Plans, upgrades and downgrades, and the Stripe billing portal.",

@@ -278,7 +278,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
 
         <Field label="Notes"><Input name="notes" placeholder="Optional" defaultValue={account?.notes} /></Field>
         {!editing ? <Field label="Number of identical accounts" hint="Up to 50"><Input name="count" inputMode="numeric" defaultValue="1" className="max-w-32" /></Field> : null}
-        {editing && account!.feesPaid > 0 ? <p className="text-xs text-subtle">Fees recorded for this account: {formatCents(account!.feesPaid)}. Fees are edited under Expenses (coming in Milestone 4).</p> : null}
+        {editing && account!.feesPaid > 0 ? <p className="text-xs text-subtle">Fees recorded for this account: {formatCents(account!.feesPaid)}. Add or change fees on the Expenses page, linked to this account.</p> : null}
         {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>

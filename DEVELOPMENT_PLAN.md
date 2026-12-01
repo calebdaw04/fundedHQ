@@ -1,6 +1,6 @@
 # FundedHQ — Development plan
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-01 (Milestone 4)_
 
 FundedHQ is a prop firm account management platform for futures day traders. This plan tracks the six build milestones, what is done, how it was checked, and what is known to be incomplete.
 
@@ -11,7 +11,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | 1 | Project setup, design system, landing page, navigation, interactive demo | **Done** — built and checked locally by the owner |
 | 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests | **Engine and tests done** (pulled forward); rules admin UI pending |
-| 4 | Trading calendar, expenses, analytics, CSV imports | Not started |
+| 4 | Trading calendar, expenses, analytics, CSV imports | **Code done** (2026-12-01) — owner to run `npm run check` / `npm run build` |
 | 5 | Stripe billing, entitlements, notifications | Not started |
 | 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
 
@@ -97,11 +97,29 @@ Known limitations:
 - Supabase's built-in email sender is for testing only; custom SMTP is needed before real users.
 - Not deployed anywhere, and no payments or brokerage connections are active.
 
-## Milestone 4 — Calendar, expenses, analytics, CSV import
+## Milestone 4 — Calendar, expenses, analytics, CSV import ✅ (code)
 
-- Calendar with daily P&L, win/loss/break-even days, trade counts, payout/activation/renewal dates, filters, day detail.
-- CSV import with validation, preview, duplicate detection and clear errors; manual and imported days stored by source and merged without double-counting.
-- Expenses by category; gross payouts vs. cash received; net cash profit; return on fees; by month, firm and account; CSV export. No tax-deductibility claims.
+Done:
+- **Trading Calendar** (`/demo/calendar`, `/app/calendar`): Monday-first month grid of combined daily P&L, coloured winning and losing days, trade counts where recorded, weekly totals, month totals (P&L, win/loss/break-even days, trades). Events: payouts, purchases, activations, recorded fees and subscription charges, and estimated earliest payout eligibility (labelled as an estimate). Filters by firm, account and type, optionally including breached and archived accounts. Selecting a day shows each account’s P&L, its data source and the day’s events.
+- **Expenses** (`/expenses`): add, edit and delete expenses by category, optionally linked to an account; gross payouts vs. cash received, fees and expenses, net cash profit, return on costs; breakdowns by category, month, firm and account; CSV export of the expense list and of the cashflow breakdown. States plainly that FundedHQ gives no tax advice.
+- **Analytics** (`/analytics`): net P&L, day win rate, profit factor, average win/loss day, best/worst day, largest drawdown of combined P&L, longest streaks, trade counts and trade win rate (with how many days had trade counts), cumulative and daily charts, P&L by weekday, month, firm and account, a cash section, and a daily P&L CSV export. Ranges: 30/90 days, this year, all time.
+- **Import CSV** (`/import`, also from My Accounts and each account’s menu): parse (quotes, BOM, comma/semicolon/tab), guess then confirm column mapping, detect or choose the date order, validate every row with line-numbered errors, skip repeated trade IDs, preview each day’s outcome (new / takes priority over a manual entry / already imported / replaces an earlier import / connected-platform data wins), optional skipping of bad rows, and confirm. Server Action `importCsvAction` re-validates everything with Zod, checks the account, refuses to overwrite earlier imports unless asked, records a `trade_imports` row (pending → completed/failed), replaces earlier imported trades for those dates, upserts `daily_pnl` with source `csv_import`, and audits the import. Limits: 3,000 trades, 1,000 days, 2 MB per file.
+- **One record of costs**: expenses now carry an optional `accountId`; account fees paid is derived from fee expenses in both the demo and the app, and the Overview counts each cost once.
+- Pure modules `src/lib/analytics/` and `src/lib/import/` with unit tests (calendar grid, statistics, cashflow, CSV escaping and formula-injection guard, parsing, dates, mapping, validation, preview), plus Playwright specs in `e2e/milestone4.spec.ts`.
+
+How this session was checked (no npm registry here):
+| Check | Result |
+|---|---|
+| Unit tests (all suites, including 27 new) | **Passed** through the Vitest stand-in (two older engine assertions use `expect.arrayContaining`, which the stand-in lacks; they pass in real Vitest) |
+| Type check against stand-in types; syntax check of all files | **Passed** |
+| Every demo screen rendered in headless Chrome, with scripted use of the calendar, adding/deleting an expense, and daily and trade-level imports (bad rows, skipping, re-import) | **Passed**, no runtime errors |
+| `npm run check`, `npm run build`, Playwright, an import against Supabase | **Not run here** — owner to run locally |
+
+Known limitations:
+- Trade entry/exit times are stored only when written unambiguously (e.g. `2026-11-02 14:31`); other layouts are left blank. Dates and P&L are unaffected.
+- Subscription “renewals” appear on the dates they were recorded; FundedHQ doesn’t project future charges.
+- Trade-level analytics (per-trade win rate, average trade) use the daily trade counts; a per-trade view of the `trades` table can come later.
+- No database migration was needed: the Milestone 2 schema already had `expenses.account_id`, `trade_imports` and `trades`.
 
 ## Milestone 5 — Billing and notifications
 

@@ -63,13 +63,32 @@ export const EXPENSE_LABEL: Record<ExpenseCategory, string> = {
   other: "Other expenses",
 };
 
-/** A business expense not tied to one account's fees. */
+export const EXPENSE_CATEGORIES = Object.keys(EXPENSE_LABEL) as ExpenseCategory[];
+
+/** Fee categories that belong to one account; they make up that account's fees paid. */
+export const ACCOUNT_FEE_CATEGORIES: readonly ExpenseCategory[] = ["evaluation_fee", "activation_fee", "reset_fee", "monthly_account_fee"];
+
+/** A business cost. Account fees are expenses linked to an account. */
 export interface Expense {
   id: string;
   date: IsoDate;
   category: ExpenseCategory;
   description: string;
   amount: Cents;
+  /** The account this cost belongs to, if any. */
+  accountId: string | null;
+}
+
+/** True when the expense is one of an existing account's fees (counted in that account's fees paid). */
+export function isAccountFee(e: Expense, accountIds: ReadonlySet<string>): boolean {
+  return e.accountId !== null && accountIds.has(e.accountId) && ACCOUNT_FEE_CATEGORIES.includes(e.category);
+}
+
+/** Each account's fees paid, from its fee expenses. */
+export function feesByAccount(expenses: readonly Expense[], accountIds: ReadonlySet<string>): Map<string, Cents> {
+  const out = new Map<string, Cents>();
+  for (const e of expenses) if (isAccountFee(e, accountIds)) out.set(e.accountId!, (out.get(e.accountId!) ?? 0) + e.amount);
+  return out;
 }
 
 /** Short labels for compact lists. */
@@ -95,7 +114,7 @@ export interface Account {
   payoutRules: PayoutRuleSet | null;
   profitTarget: Cents | null;
   minTradingDaysToPass: number | null;
-  /** Evaluation, activation and reset fees paid for this account. */
+  /** Evaluation, activation, reset and monthly fees paid for this account (from its fee expenses). */
   feesPaid: Cents;
   failed: boolean;
   archived: boolean;

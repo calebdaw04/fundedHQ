@@ -99,5 +99,6 @@ export function formatCents(
 }
 
 export function formatBps(bps: Bps, digits = 1): string {
-  return `${(bps / 100).toFixed(digits)}%`;
+  const s = `${(Math.abs(bps) / 100).toFixed(digits)}%`;
+  return bps < 0 && s !== `${(0).toFixed(digits)}%` ? `−${s}` : s;
 }

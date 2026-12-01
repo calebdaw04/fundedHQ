@@ -4,6 +4,8 @@ import * as React from "react";
 import type { Cents, IsoDate } from "@/lib/engine";
 import type { Account, DerivedAccount, Expense } from "@/lib/demo/model";
 import type { AccountDraft } from "@/lib/validation/account";
+import type { ExpenseInput } from "@/lib/validation/expense";
+import type { ImportPayload } from "@/lib/import/types";
 import type { ActionResult } from "@/lib/validation/result";
 
 /** Changes the screens can make. The demo keeps them in memory; the app saves them. */
@@ -17,6 +19,11 @@ export interface WorkspaceActions {
   setArchived(accountId: string, archived: boolean): Promise<ActionResult>;
   setBreached(accountId: string, breached: boolean): Promise<ActionResult>;
   remove(accountId: string): Promise<ActionResult>;
+  addExpense(input: ExpenseInput): Promise<ActionResult>;
+  updateExpense(expenseId: string, input: ExpenseInput): Promise<ActionResult>;
+  removeExpense(expenseId: string): Promise<ActionResult>;
+  /** Save a CSV import for one account. Returns how many days and trades were written. */
+  importCsv(accountId: string, payload: ImportPayload): Promise<ActionResult<{ days: number; trades: number }>>;
 }
 
 export interface Workspace {
@@ -26,7 +33,7 @@ export interface Workspace {
   today: IsoDate;
   accounts: Account[];
   derived: DerivedAccount[];
-  /** Expenses not tied to one account's fees. */
+  /** Every expense, including account fees (linked by accountId). */
   expenses: Expense[];
   /** "/demo" or "/app": prefix for links between screens. */
   basePath: string;

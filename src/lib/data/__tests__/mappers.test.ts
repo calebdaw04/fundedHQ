@@ -91,10 +91,11 @@ describe("buildWorkspace", () => {
     { id: "p1", account_id: "a1", payout_date: "2026-11-20", gross_amount_cents: 100_000, net_received_cents: 90_000, deducted_from_balance: true },
   ];
 
-  it("rolls account fees into fees paid and keeps other costs as expenses", () => {
+  it("sums an account's fee expenses into fees paid and returns every expense", () => {
     const ws = buildWorkspace([account()], [day({})], payouts, expenses);
     expect(ws.accounts[0]?.feesPaid).toBe(14_800);
-    expect(ws.expenses.map((e) => e.id)).toEqual(["e3"]);
+    expect(ws.expenses.map((e) => e.id)).toEqual(["e1", "e2", "e3"]);
+    expect(ws.expenses[0]?.accountId).toBe("a1");
     expect(ws.accounts[0]?.ledger.payouts[0]?.netReceived).toBe(90_000);
     expect(ws.accounts[0]?.ledger.days).toHaveLength(1);
   });

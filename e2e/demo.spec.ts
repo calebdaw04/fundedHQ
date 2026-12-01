@@ -81,7 +81,7 @@ test.describe("demo workspace", () => {
   });
 
   test("planned sections are labelled as not built", async ({ page }) => {
-    await page.goto("/demo/calendar");
+    await page.goto("/demo/rules");
     await expect(page.getByText(/Not built yet/)).toBeVisible();
   });
 });

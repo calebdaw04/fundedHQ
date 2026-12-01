@@ -1,5 +1,5 @@
 import { addDays, compareDates, type Cents, type IsoDate } from "@/lib/engine";
-import type { Expense } from "./model";
+import { isAccountFee, type Expense } from "./model";
 import type { DerivedAccount } from "./model";
 
 export type RangeKey = "7d" | "30d" | "90d" | "all";
@@ -86,7 +86,9 @@ export function portfolioMetrics(
   const payoutsGross = scoped.reduce((s, d) => s + d.account.ledger.payouts.reduce((a, p) => a + p.grossAmount, 0), 0);
   const cashReceived = scoped.reduce((s, d) => s + d.cashReceived, 0);
   const feesPaid = scoped.reduce((s, d) => s + d.account.feesPaid, 0);
-  const otherExpenses = firm ? 0 : expenses.reduce((s, e) => s + e.amount, 0);
+  // Account fees are already in each account's fees paid; count everything else once.
+  const accountIds = new Set(all.map((d) => d.account.id));
+  const otherExpenses = firm ? 0 : expenses.filter((e) => !isAccountFee(e, accountIds)).reduce((s, e) => s + e.amount, 0);
 
   const upcomingPayouts = active
     .filter((d) => d.payout && d.payout.status === "not_yet_eligible" && d.payout.earliestEstimatedDate)
