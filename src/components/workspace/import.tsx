@@ -18,12 +18,15 @@ import {
   type ParsedCsv,
 } from "@/lib/import/csv";
 import { IMPORT_LIMITS } from "@/lib/import/types";
+import { TRADINGVIEW_BROKERS, TRADINGVIEW_BROKERS_SOURCE } from "@/lib/brokers";
 import { addDays, formatCents } from "@/lib/engine";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { Pnl } from "@/components/app/status";
 import { cn } from "@/lib/utils";
+
+const OTHER = "__other__";
 
 const DATE_FORMAT_LABEL: Record<DateFormat, string> = { ymd: "Year-month-day (2026-11-02)", mdy: "Month/day/year (11/02/2026)", dmy: "Day/month/year (02/11/2026)" };
 
@@ -46,7 +49,10 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
   const { ready, derived, today, actions, basePath, mode } = useWorkspace();
   const accounts = derived.filter((d) => !d.account.archived);
   const [accountId, setAccountId] = React.useState(initialAccountId ?? "");
-  const [platform, setPlatform] = React.useState("");
+  // A TradingView broker from the list, "other" (typed in), or "" (not given).
+  const [platformChoice, setPlatformChoice] = React.useState("");
+  const [otherPlatform, setOtherPlatform] = React.useState("");
+  const platform = platformChoice === OTHER ? otherPlatform.trim() : platformChoice;
   const [file, setFile] = React.useState<{ name: string; csv: ParsedCsv } | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [mapping, setMapping] = React.useState<ColumnMapping | null>(null);
@@ -133,9 +139,20 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
                 {accounts.map((d) => <option key={d.account.id} value={d.account.id}>{d.account.nickname} · {d.account.firm}</option>)}
               </Select>
             </Field>
-            <Field label="Platform the file came from" hint="Optional, for your records">
-              <Input value={platform} onChange={(e) => setPlatform(e.target.value)} maxLength={60} placeholder="e.g. Tradovate" />
-            </Field>
+            <div className="flex flex-col gap-2">
+              <Field label="Platform the file came from" hint="Optional, for your records">
+                <Select value={platformChoice} onChange={(e) => setPlatformChoice(e.target.value)}>
+                  <option value="">Not specified</option>
+                  <optgroup label="TradingView brokers">
+                    {TRADINGVIEW_BROKERS.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </optgroup>
+                  <option value={OTHER}>Other…</option>
+                </Select>
+              </Field>
+              {platformChoice === OTHER ? (
+                <Input aria-label="Other platform" value={otherPlatform} onChange={(e) => setOtherPlatform(e.target.value)} maxLength={60} placeholder="Type the platform or broker" />
+              ) : null}
+            </div>
             <div className="flex flex-col gap-1.5 text-xs text-muted">
               <span>CSV file</span>
               <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-dashed border-line px-3 text-sm text-muted hover:border-accent hover:text-fg focus-within:ring-2 focus-within:ring-accent">
@@ -146,6 +163,9 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
               <span className="text-[11px] text-subtle">Up to {IMPORT_LIMITS.maxRows.toLocaleString()} rows</span>
             </div>
             {fileError ? <p role="alert" className="text-sm text-loss md:col-span-3">{fileError}</p> : null}
+            <p className="text-[11px] text-subtle md:col-span-3">
+              Broker list from <a href={TRADINGVIEW_BROKERS_SOURCE.url} target="_blank" rel="noopener noreferrer" className="underline">TradingView’s brokers page</a>, checked {TRADINGVIEW_BROKERS_SOURCE.checkedOn}. Availability varies by country; choose Other if yours isn’t listed.
+            </p>
             {mode === "demo" ? <p className="text-xs text-subtle md:col-span-3">Demo: the file is read in your browser and the import only lasts until you reset or leave the demo.</p> : null}
           </CardBody>
         </Card>
