@@ -12,13 +12,17 @@ const EXPENSE_COLUMNS = "id, account_id, category, description, amount_cents, in
 
 /** Loads everything the workspace screens need for the signed-in user (RLS scopes it). */
 export async function loadWorkspace(supabase: Supabase, accountId?: string) {
-  const scope = <T extends { eq: (c: string, v: string) => T }>(q: T, col: string) => (accountId ? q.eq(col, accountId) : q);
-  const [accounts, daily, payouts, expenses] = await Promise.all([
-    scope(supabase.from("trading_accounts").select(ACCOUNT_COLUMNS).order("created_at"), "id"),
-    scope(supabase.from("daily_pnl").select(DAILY_COLUMNS), "account_id"),
-    scope(supabase.from("payouts").select(PAYOUT_COLUMNS).order("payout_date"), "account_id"),
-    accountId ? supabase.from("expenses").select(EXPENSE_COLUMNS).eq("account_id", accountId) : supabase.from("expenses").select(EXPENSE_COLUMNS),
-  ]);
+  let accountsQ = supabase.from("trading_accounts").select(ACCOUNT_COLUMNS).order("created_at");
+  let dailyQ = supabase.from("daily_pnl").select(DAILY_COLUMNS);
+  let payoutsQ = supabase.from("payouts").select(PAYOUT_COLUMNS).order("payout_date");
+  let expensesQ = supabase.from("expenses").select(EXPENSE_COLUMNS);
+  if (accountId) {
+    accountsQ = accountsQ.eq("id", accountId);
+    dailyQ = dailyQ.eq("account_id", accountId);
+    payoutsQ = payoutsQ.eq("account_id", accountId);
+    expensesQ = expensesQ.eq("account_id", accountId);
+  }
+  const [accounts, daily, payouts, expenses] = await Promise.all([accountsQ, dailyQ, payoutsQ, expensesQ]);
   for (const r of [accounts, daily, payouts, expenses]) {
     if (r.error) throw new Error(`Could not load your data: ${r.error.message}`);
   }
