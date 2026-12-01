@@ -3,6 +3,7 @@ import { applyBps, ceilDiv, formatCents, parseMoneyToCents } from "../money";
 import { addTradingDays, daysBetween, isWeekday } from "../dates";
 import { pointsToTicks, positionRisk } from "../risk";
 import { applyOverrides, resolveRuleVersion, type RuleVersion } from "../rules";
+import type { DrawdownRuleSet } from "../types";
 
 describe("money", () => {
   it.each([
@@ -134,7 +135,7 @@ describe("rule versions", () => {
   });
 
   it("applies account overrides key by key", () => {
-    expect(applyOverrides({ maxDrawdown: 250_000, dailyLossLimit: null }, { dailyLossLimit: 100_000 })).toEqual({
+    expect(applyOverrides<Pick<DrawdownRuleSet, "maxDrawdown" | "dailyLossLimit">>({ maxDrawdown: 250_000, dailyLossLimit: null }, { dailyLossLimit: 100_000 })).toEqual({
       maxDrawdown: 250_000,
       dailyLossLimit: 100_000,
     });
