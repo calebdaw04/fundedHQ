@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Archive, ArchiveRestore, Copy, MoreHorizontal, Plus, Settings2, Trash2, Wallet, PencilLine, XCircle } from "lucide-react";
 import { AccountForm } from "./account-form";
 import { useWorkspace } from "@/lib/workspace/context";
@@ -160,44 +161,91 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
   );
 }
 
+const MENU_WIDTH = 208;
+
 function RowMenu({ d, onOpen, onError }: { d: DerivedAccount; onOpen: (m: Modal) => void; onError: (msg: string) => void }) {
   const { actions } = useWorkspace();
-  const [open, setOpen] = React.useState(false);
-  const ref = React.useRef<HTMLDivElement>(null);
+  const [pos, setPos] = React.useState<{ top: number; left: number } | null>(null);
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  const open = pos !== null;
+
+  // The menu renders in a portal with fixed positioning so the table's scroll
+  // box can't clip it. After it renders, it is measured and moved so it stays
+  // fully on screen: below the button if it fits, otherwise above, otherwise
+  // pinned inside the window.
+  function toggle() {
+    if (open) return setPos(null);
+    const r = buttonRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const left = Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+    setPos({ top: r.bottom + 4, left });
+  }
+
+  React.useLayoutEffect(() => {
+    if (!pos || !menuRef.current || !buttonRef.current) return;
+    const h = menuRef.current.offsetHeight;
+    const r = buttonRef.current.getBoundingClientRect();
+    const vh = window.innerHeight;
+    let top = r.bottom + 4;
+    if (top + h > vh - 8) top = r.top - 4 - h >= 8 ? r.top - 4 - h : Math.max(8, vh - h - 8);
+    // Adjust the DOM directly: setting state here would re-render for nothing.
+    menuRef.current.style.top = `${top}px`;
+  }, [pos]);
+
   React.useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const close = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !buttonRef.current?.contains(t)) setPos(null);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPos(null); };
+    const dismiss = () => setPos(null);
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
   }, [open]);
 
   const item = (icon: React.ReactNode, label: string, fn: () => void, danger = false) => (
-    <button type="button" role="menuitem" onClick={() => { setOpen(false); fn(); }} className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-card-hover ${danger ? "text-loss" : ""}`}>
+    <button type="button" role="menuitem" onClick={() => { setPos(null); fn(); }} className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-card-hover ${danger ? "text-loss" : ""}`}>
       {icon} {label}
     </button>
   );
   const id = d.account.id;
   return (
-    <div className="relative" ref={ref}>
-      <Button variant="ghost" size="icon" aria-label={`Actions for ${d.account.nickname}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <>
+      <Button ref={buttonRef} variant="ghost" size="icon" aria-label={`Actions for ${d.account.nickname}`} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
         <MoreHorizontal />
       </Button>
-      {open ? (
-        <div role="menu" className="absolute right-0 z-30 mt-1 w-52 rounded-md border border-line bg-bg-2 p-1 shadow-xl [&_svg]:size-4">
-          {item(<PencilLine />, "Update balance / P&L", () => onOpen({ kind: "balance", d }))}
-          {item(<Settings2 />, "Edit account and rules", () => onOpen({ kind: "edit", d }))}
-          {d.account.type !== "evaluation" ? item(<Wallet />, "Record payout", () => onOpen({ kind: "payout", d })) : null}
-          {item(<Copy />, "Duplicate", () => void run(actions.duplicate(id), onError))}
-          {d.breachReason === "threshold" || d.breachReason === "daily_loss" ? null : item(<XCircle />, d.account.failed ? "Mark not breached" : "Mark breached", () => void run(actions.setBreached(id, !d.account.failed), onError))}
-          {d.account.archived
-            ? item(<ArchiveRestore />, "Unarchive", () => void run(actions.setArchived(id, false), onError))
-            : item(<Archive />, "Archive", () => void run(actions.setArchived(id, true), onError))}
-          {item(<Trash2 />, "Delete", () => onOpen({ kind: "delete", d }), true)}
-        </div>
-      ) : null}
-    </div>
+      {pos
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              style={{ position: "fixed", top: pos.top, left: pos.left, width: MENU_WIDTH, maxHeight: "calc(100vh - 16px)", overflowY: "auto" }}
+              className="z-50 rounded-md border border-line bg-bg-2 p-1 shadow-xl [&_svg]:size-4"
+            >
+              {item(<PencilLine />, "Update balance / P&L", () => onOpen({ kind: "balance", d }))}
+              {item(<Settings2 />, "Edit account and rules", () => onOpen({ kind: "edit", d }))}
+              {d.account.type !== "evaluation" ? item(<Wallet />, "Record payout", () => onOpen({ kind: "payout", d })) : null}
+              {item(<Copy />, "Duplicate", () => void run(actions.duplicate(id), onError))}
+              {d.breachReason === "threshold" || d.breachReason === "daily_loss" ? null : item(<XCircle />, d.account.failed ? "Mark not breached" : "Mark breached", () => void run(actions.setBreached(id, !d.account.failed), onError))}
+              {d.account.archived
+                ? item(<ArchiveRestore />, "Unarchive", () => void run(actions.setArchived(id, false), onError))
+                : item(<Archive />, "Archive", () => void run(actions.setArchived(id, true), onError))}
+              {item(<Trash2 />, "Delete", () => onOpen({ kind: "delete", d }), true)}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
