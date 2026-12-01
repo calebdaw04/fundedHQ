@@ -5,6 +5,7 @@ import { localToday } from "@/lib/utils";
 import { deriveAccount, type Account, type Expense } from "@/lib/demo/model";
 import type { WarningLevels } from "@/lib/engine";
 import type { RuleTemplate } from "@/lib/rules/template";
+import { entitlementsFor, type PlanTier } from "@/lib/billing/plans";
 import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "./context";
 import {
   addAccountsAction,
@@ -18,6 +19,8 @@ import {
   updateAccountAction,
 } from "@/app/app/actions";
 import { addExpenseAction, deleteExpenseAction, importCsvAction, updateExpenseAction } from "@/app/app/data-actions";
+import { deleteNotificationAction, markNotificationsReadAction, updateNotificationPrefsAction } from "@/app/app/notification-actions";
+import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
 
 const noopSubscribe = () => () => {};
 
@@ -32,6 +35,10 @@ export function LiveWorkspaceProvider({
   warningLevels,
   ruleTemplates,
   canEditRules,
+  subscription,
+  notifications,
+  notificationPrefs,
+  emailAvailable,
   children,
 }: {
   accounts: Account[];
@@ -39,11 +46,18 @@ export function LiveWorkspaceProvider({
   warningLevels: WarningLevels;
   ruleTemplates: RuleTemplate[];
   canEditRules: boolean;
+  /** Plain data from the server; entitlements are worked out here. */
+  subscription: { plan: PlanTier; status: string | null };
+  notifications: AppNotification[];
+  notificationPrefs: NotificationPrefs;
+  emailAvailable: boolean;
   children: React.ReactNode;
 }) {
   // Today's date in the user's time zone; empty during server rendering.
   const today = React.useSyncExternalStore(noopSubscribe, localToday, () => "");
   const derived = React.useMemo(() => (today ? accounts.map((a) => deriveAccount(a, today, warningLevels)) : []), [accounts, today, warningLevels]);
+
+  const entitlements = React.useMemo(() => entitlementsFor(subscription, canEditRules), [subscription, canEditRules]);
 
   const actions: WorkspaceActions = React.useMemo(
     () => ({
@@ -60,10 +74,13 @@ export function LiveWorkspaceProvider({
       updateExpense: (id, input) => updateExpenseAction(id, input),
       removeExpense: (id) => deleteExpenseAction(id),
       importCsv: (id, payload) => importCsvAction(id, payload),
+      markNotificationsRead: (ids) => markNotificationsReadAction(ids),
+      deleteNotification: (id) => deleteNotificationAction(id),
+      updateNotificationPrefs: (p) => updateNotificationPrefsAction(p),
     }),
     [],
   );
 
-  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, ruleTemplates, canEditRules, basePath: "/app", actions };
+  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, ruleTemplates, canEditRules, entitlements, notifications, notificationPrefs, emailAvailable, basePath: "/app", actions };
   return <WorkspaceProvider value={value}>{children}</WorkspaceProvider>;
 }

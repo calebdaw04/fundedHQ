@@ -12,7 +12,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Done** — engine, Firm Rules page, admin rule editor and templates; `npm run check` (171 tests) and `npm run build` pass locally (2026-12-01) |
 | 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
-| 5 | Stripe billing, entitlements, notifications | Not started |
+| 5 | Stripe billing, entitlements, notifications | **Code done** (2026-12-01) — owner to run `npm run check` / `npm run build`, then set up Stripe test mode and Resend |
 | 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
 
 ## How the first sessions were verified
@@ -134,10 +134,21 @@ Known limitations:
 - Trade-level analytics (per-trade win rate, average trade) use the daily trade counts; a per-trade view of the `trades` table can come later.
 - No database migration was needed: the Milestone 2 schema already had `expenses.account_id`, `trade_imports` and `trades`.
 
-## Milestone 5 — Billing and notifications
+## Milestone 5 — Billing and notifications ✅ (code, 2026-12-01)
 
-- Stripe Checkout, billing portal, upgrade/downgrade/cancel, verified and idempotent webhooks, server-side entitlements (Free 2 accounts, Pro 20, Elite unlimited with fair use), failed-payment handling. Test mode only until authorised.
-- In-app and Resend email notifications with preferences and deduplication; stale-data alerts; "not real-time" labelling for manual accounts.
+Done:
+- **Plans and entitlements** (`src/lib/billing/plans.ts`), matching the published pricing: Free 2 accounts; Pro 20 accounts plus payouts, consistency, calendar, expenses, CSV and notifications; Elite fair use (500) plus analytics and bulk add. Admins get everything; the demo is fully unlocked. Paid features stay on while a subscription is active, trialing or past due (Stripe retrying).
+- **Enforcement**: Server Actions check the plan (bulk add, account limit, expenses, CSV import, notification settings); a database trigger enforces the account limit on insert and unarchive, serialised per user, with admins exempt (`20261201020000_plan_account_limits.sql`). Pages show an upgrade prompt instead of the feature; the sidebar tags locked sections; My Accounts shows “n of N active accounts”.
+- **Stripe, test mode only** (`src/lib/billing/stripe.server.ts`): live keys refused unless `STRIPE_ALLOW_LIVE=true`; live-mode webhook events ignored. Checkout for Pro/Elite (customer created on first use, stored with the service role), billing portal for changes and cancellation, `/api/stripe/webhook` verifying signatures and re-reading the subscription before saving. Billing page with plan, status, renewal/end date, usage and test-card instructions. Deleting an account cancels its subscription first.
+- **Notifications**: nine alert types with stable de-duplication keys (`src/lib/notifications/rules.ts`); stored with the service role after page loads and saves (`after()`), and by `/api/cron/notifications` (secret-protected; `vercel.json` schedule); one digest email per batch via Resend when the user turns email on; bell with unread count, sidebar badge, Notifications page with mark read / mark all read / delete and per-type, in-app and email preferences. Time zone setting added to Settings.
+- Tests: 15 unit tests (plans, alert rules, time zones), 12 new database tests (account limits by plan, downgrade, unarchive, admins exempt, the trigger can’t be called directly, users can’t create notifications or change another user’s preferences), Playwright specs in `e2e/milestone5.spec.ts`. The database helper `must_fail_with` checks that a statement was blocked for the expected reason.
+
+How this session was checked (no npm registry here): database tests on PostgreSQL 16 (58 passing); all unit tests through the Vitest stand-in; type check against stand-in types (including hand-written Stripe and Resend types — the real ones are checked by your `npm run typecheck`); every screen rendered in headless Chrome with scripted use of notifications and billing. Not run here: real Stripe or Resend calls.
+
+Known limitations:
+- Alerts are generated when the user loads the app or on the schedule, not the instant a firm’s data changes (there are no platform integrations yet).
+- The schedule in `vercel.json` only runs once deployed to Vercel (Milestone 6); locally, alerts come from page loads.
+- One monthly price per paid plan; no annual prices, trials or coupons.
 
 ## Milestone 6 — Admin, security, release prep
 

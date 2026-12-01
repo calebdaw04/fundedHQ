@@ -7,6 +7,8 @@ import type { AccountDraft } from "@/lib/validation/account";
 import type { ExpenseInput } from "@/lib/validation/expense";
 import type { ImportPayload } from "@/lib/import/types";
 import type { RuleTemplate } from "@/lib/rules/template";
+import type { Entitlements } from "@/lib/billing/plans";
+import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
 import type { ActionResult } from "@/lib/validation/result";
 
 /** Changes the screens can make. The demo keeps them in memory; the app saves them. */
@@ -23,6 +25,9 @@ export interface WorkspaceActions {
   addExpense(input: ExpenseInput): Promise<ActionResult>;
   updateExpense(expenseId: string, input: ExpenseInput): Promise<ActionResult>;
   removeExpense(expenseId: string): Promise<ActionResult>;
+  markNotificationsRead(ids: string[] | "all"): Promise<ActionResult>;
+  deleteNotification(id: string): Promise<ActionResult>;
+  updateNotificationPrefs(prefs: NotificationPrefs): Promise<ActionResult>;
   /** Save a CSV import for one account. Returns how many days and trades were written. */
   importCsv(accountId: string, payload: ImportPayload): Promise<ActionResult<{ days: number; trades: number }>>;
 }
@@ -38,6 +43,13 @@ export interface Workspace {
   expenses: Expense[];
   /** Published rule templates (firm rules by plan, type and version). */
   ruleTemplates: RuleTemplate[];
+  /** Newest first. */
+  notifications: AppNotification[];
+  notificationPrefs: NotificationPrefs;
+  /** True when the server can send email (Resend configured). */
+  emailAvailable: boolean;
+  /** What the user's plan includes. The demo has everything. */
+  entitlements: Entitlements;
   /** True for admins, who can open the rule editor. */
   canEditRules: boolean;
   /** "/demo" or "/app": prefix for links between screens. */

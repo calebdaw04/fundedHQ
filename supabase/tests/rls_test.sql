@@ -16,6 +16,20 @@ begin
   end;
   raise exception 'FAIL  % — statement was allowed: %', label, stmt;
 end $$;
+-- Like must_fail, but the error must mention `expected` (so the right check is what blocked it).
+create or replace function pg_temp.must_fail_with(label text, expected text, stmt text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if position(expected in sqlerrm) = 0 then
+      raise exception 'FAIL  % — blocked for the wrong reason: %', label, sqlerrm;
+    end if;
+    raise notice 'PASS  %  (blocked: %)', label, sqlerrm;
+    return;
+  end;
+  raise exception 'FAIL  % — statement was allowed: %', label, stmt;
+end $$;
 create or replace function pg_temp.must_equal(label text, got bigint, want bigint) returns void language plpgsql as $$
 begin
   if got is distinct from want then raise exception 'FAIL  % — got %, want %', label, got, want; end if;
@@ -47,9 +61,13 @@ select pg_temp.must_fail('hard daily-loss breach without a daily limit',
   $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents, daily_loss_hard_breach) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','x','Alpha Funded','evaluation',5000000,5000000,'static',250000,true)$q$);
 select pg_temp.must_fail('negative account size',
   $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','x','Topstep','evaluation',-5,1,'static',1)$q$);
+-- A is on Pro from here, so the Free account limit doesn't mask the checks below.
+reset role;
+update public.subscriptions set plan = 'pro', status = 'active' where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
 insert into public.trading_accounts (user_id, nickname, identifier, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'A dup 1', 'XFA-1', 'Topstep', 'sim_funded', 5000000, 5000000, 'eod_trailing', 200000);
-select pg_temp.must_fail('duplicate identifier at the same firm (case-insensitive)',
+select pg_temp.must_fail_with('duplicate identifier at the same firm (case-insensitive)', 'identifier_uniq',
   $q$insert into public.trading_accounts (user_id, nickname, identifier, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','A dup 2','xfa-1','topstep','sim_funded',5000000,5000000,'eod_trailing',200000)$q$);
 insert into public.payouts (account_id, user_id, payout_date, gross_amount_cents) values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-11-30', 100000);
 insert into public.expenses (id, user_id, account_id, category, amount_cents, incurred_on) values ('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'evaluation_fee', 9900, '2026-11-01');
@@ -94,6 +112,12 @@ select pg_temp.must_fail('duplicate notification (dedupe key)', $q$insert into p
 select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
 update public.notifications set read_at = now();
 select pg_temp.must_fail('editing a notification''s text', $q$update public.notifications set title = 'x'$q$);
+select pg_temp.must_fail('a user creating their own notification', $q$insert into public.notifications (user_id, type, title, dedupe_key) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','x','Fake alert','fake:1')$q$);
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select pg_temp.must_equal('B sees none of A''s notifications', (select count(*) from public.notifications), 0);
+update public.notification_preferences set email_enabled = true where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select pg_temp.must_equal('B can''t turn on A''s emails', (select count(*) from public.notification_preferences where email_enabled), 0);
 
 -- Rule versions: only published ones are visible -----------------------------------
 reset role;
@@ -137,6 +161,41 @@ select pg_temp.must_equal('archived versions are hidden from users', (select cou
 select pg_temp.must_equal('accounts keep their pinned version after it is archived', (select count(*) from public.trading_accounts where rule_version_id = '33333333-3333-3333-3333-333333333333'), 1);
 reset role;
 update public.profiles set role = 'user' where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
+-- Plan account limits (enforced by trigger) -------------------------------------------
+reset role;
+insert into auth.users (id, email) values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'c@example.com');
+select pg_temp.as_user('cccccccc-cccc-cccc-cccc-cccccccccccc');
+insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
+  select 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'C ' || g, 'Topstep', 'evaluation', 5000000, 5000000, 'static', 200000 from generate_series(1, 2) g;
+select pg_temp.must_fail_with('a third account on the Free plan', 'account_limit',
+  $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('cccccccc-cccc-cccc-cccc-cccccccccccc','C 3','Topstep','evaluation',5000000,5000000,'static',200000)$q$);
+update public.trading_accounts set archived_at = now() where nickname = 'C 1';
+insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
+  values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'C 3', 'Topstep', 'evaluation', 5000000, 5000000, 'static', 200000);
+select pg_temp.must_equal('archiving frees a slot', (select count(*) from public.trading_accounts where archived_at is null), 2);
+select pg_temp.must_fail_with('unarchiving past the limit', 'account_limit', $q$update public.trading_accounts set archived_at = null where nickname = 'C 1'$q$);
+select pg_temp.must_fail('changing your own plan to get more accounts', $q$update public.subscriptions set plan = 'elite', status = 'active'$q$);
+reset role;
+update public.subscriptions set plan = 'pro', status = 'active' where user_id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+select pg_temp.as_user('cccccccc-cccc-cccc-cccc-cccccccccccc');
+update public.trading_accounts set archived_at = null where nickname = 'C 1';
+select pg_temp.must_equal('a paid plan raises the limit', (select count(*) from public.trading_accounts where archived_at is null), 3);
+reset role;
+update public.subscriptions set plan = 'pro', status = 'canceled' where user_id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+select pg_temp.as_user('cccccccc-cccc-cccc-cccc-cccccccccccc');
+select pg_temp.must_fail_with('a canceled plan falls back to the Free limit', 'account_limit',
+  $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('cccccccc-cccc-cccc-cccc-cccccccccccc','C 4','Topstep','evaluation',5000000,5000000,'static',200000)$q$);
+select pg_temp.must_equal('existing accounts are kept after a downgrade', (select count(*) from public.trading_accounts where archived_at is null), 3);
+select pg_temp.must_fail('calling the limit trigger function directly', $q$select public.enforce_account_limit()$q$);
+reset role;
+update public.profiles set role = 'admin' where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+select pg_temp.as_user('cccccccc-cccc-cccc-cccc-cccccccccccc');
+insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
+  values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'C 5', 'Topstep', 'evaluation', 5000000, 5000000, 'static', 200000);
+select pg_temp.must_equal('admins have no account limit', (select count(*) from public.trading_accounts where archived_at is null), 4);
+reset role;
+delete from auth.users where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
 -- Deleting an account keeps its expenses; deleting the user removes everything ------
 select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');

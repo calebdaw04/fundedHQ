@@ -2,11 +2,19 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader, CardTitle, Field, Input } from "@/components/ui/primitives";
+import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { FormMessage } from "@/components/auth/fields";
 import { deleteUserAction, updateProfileAction } from "./actions";
 
-export function SettingsForms({ email, displayName, cautionPct, highRiskPct }: { email: string; displayName: string; cautionPct: number; highRiskPct: number }) {
+const TIME_ZONES = ((): string[] => {
+  try {
+    return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf("timeZone");
+  } catch {
+    return ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "UTC"];
+  }
+})();
+
+export function SettingsForms({ email, displayName, cautionPct, highRiskPct, timezone }: { email: string; displayName: string; cautionPct: number; highRiskPct: number; timezone: string }) {
   const [profileState, saveProfile, savingProfile] = React.useActionState(updateProfileAction, null);
   const [deleteState, deleteAccount, deleting] = React.useActionState(deleteUserAction, null);
   return (
@@ -17,6 +25,11 @@ export function SettingsForms({ email, displayName, cautionPct, highRiskPct }: {
           <form action={saveProfile} className="space-y-4">
             <Field label="Email"><Input value={email} disabled readOnly /></Field>
             <Field label="Display name"><Input name="displayName" defaultValue={displayName} maxLength={80} /></Field>
+            <Field label="Time zone" hint="Used to decide which trading day “today” is for alerts and emails">
+              <Select name="timezone" defaultValue={timezone}>
+                {(TIME_ZONES.includes(timezone) ? TIME_ZONES : [timezone, ...TIME_ZONES]).map((tz) => <option key={tz} value={tz}>{tz.replace(/_/g, " ")}</option>)}
+              </Select>
+            </Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Caution at or below (%)" hint="Share of the loss allowance left"><Input name="cautionPct" inputMode="decimal" defaultValue={String(cautionPct)} /></Field>
               <Field label="High risk below (%)"><Input name="highRiskPct" inputMode="decimal" defaultValue={String(highRiskPct)} /></Field>
@@ -41,7 +54,7 @@ export function SettingsForms({ email, displayName, cautionPct, highRiskPct }: {
           <CardHeader><CardTitle className="text-loss">Delete your account</CardTitle></CardHeader>
           <CardBody>
             <form action={deleteAccount} className="space-y-3 text-sm text-muted">
-              <p>This permanently deletes your login and every account, day, payout and expense you’ve recorded. It can’t be undone. Download your data first if you want a copy.</p>
+              <p>This permanently deletes your login and every account, day, payout and expense you’ve recorded, and cancels any paid subscription. It can’t be undone. Download your data first if you want a copy.</p>
               <Field label="Type DELETE to confirm"><Input name="confirm" autoComplete="off" /></Field>
               <FormMessage state={deleteState} />
               <Button type="submit" variant="danger" disabled={deleting}>{deleting ? "Deleting…" : "Delete my account"}</Button>

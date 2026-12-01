@@ -6,6 +6,8 @@ import { bulkNames, draftToRow } from "./mappers";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
+export const ACCOUNT_LIMIT_MESSAGE = "You’ve reached your plan’s account limit. Archive an account you no longer use, or upgrade under Billing.";
+
 /** Map a Postgres/PostgREST error to a message that's safe to show. */
 export function dbError(error: { code?: string; message?: string } | null, fallback = "We couldn’t save that change. Try again."): ActionResult {
   if (error) console.error("[db]", error.code, error.message);
@@ -17,6 +19,9 @@ export function dbError(error: { code?: string; message?: string } | null, fallb
       return { ok: false, error: "One of the values isn’t allowed. Check the amounts and dates." };
     case "42501":
       return { ok: false, error: "You don’t have access to that account." };
+    case "P0001":
+      if (error?.message === "account_limit") return { ok: false, error: ACCOUNT_LIMIT_MESSAGE };
+      return { ok: false, error: fallback };
     default:
       return { ok: false, error: fallback };
   }

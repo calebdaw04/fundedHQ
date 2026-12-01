@@ -41,7 +41,9 @@ async function run(result: Promise<ActionResult>, onError: (msg: string) => void
 
 /** `initialAdd` opens the add form, for "Add account" links (…/accounts?add=1). */
 export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
-  const { ready, derived, actions, mode, basePath } = useWorkspace();
+  const { ready, derived, actions, mode, basePath, entitlements } = useWorkspace();
+  const activeCount = derived.filter((d) => !d.account.archived).length;
+  const limitReached = entitlements.accountLimit !== null && activeCount >= entitlements.accountLimit;
   const [modal, setModal] = React.useState<Modal>(initialAdd ? { kind: "add" } : null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
@@ -62,10 +64,16 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
         actions={
           <>
             <Button asChild variant="secondary" size="sm" className="h-9"><Link href={`${basePath}/import`}><Upload /> Import CSV</Link></Button>
-            <Button size="sm" className="h-9" onClick={() => setModal({ kind: "add" })}><Plus /> Add accounts</Button>
+            <Button size="sm" className="h-9" onClick={() => setModal({ kind: "add" })} disabled={limitReached}><Plus /> Add accounts</Button>
           </>
         }
       />
+      {ready && entitlements.accountLimit !== null ? (
+        <p className={`text-xs ${limitReached ? "text-warn" : "text-subtle"}`}>
+          {activeCount} of {entitlements.accountLimit} active accounts on your plan.
+          {limitReached ? <> Archive an account you no longer use, or <Link href={`${basePath}/billing`} className="underline">upgrade</Link> to add more.</> : null}
+        </p>
+      ) : null}
       {notice ? (
         <p role="alert" className="flex items-start justify-between gap-3 rounded-md border border-loss/30 bg-loss/10 px-3 py-2 text-sm text-loss">
           {notice}

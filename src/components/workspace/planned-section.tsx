@@ -4,8 +4,6 @@ import { navHref, WORKSPACE_NAV } from "@/components/app/nav";
 import { Button } from "@/components/ui/button";
 
 const DESCRIPTIONS: Record<string, string> = {
-  notifications: "In-app and email alerts for drawdown and daily-loss proximity, estimated payout eligibility, consistency, stale data and rule updates.",
-  billing: "Plans, upgrades and downgrades, and the Stripe billing portal.",
 };
 
 export function plannedSegments(): string[] {

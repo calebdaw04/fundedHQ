@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { replayLedger } from "@/lib/engine";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { audit, createAccounts, dbError } from "@/lib/data/accounts.server";
+import { ACCOUNT_LIMIT_MESSAGE, audit, createAccounts, dbError } from "@/lib/data/accounts.server";
+import { loadEntitlements } from "@/lib/data/entitlements.server";
+import { can } from "@/lib/billing/plans";
 import { loadWorkspace } from "@/lib/data/workspace.server";
 import { draftToRow } from "@/lib/data/mappers";
 import {
@@ -51,6 +53,13 @@ export async function addAccountsAction(draftInput: unknown, countInput: unknown
   if (!draft.success) return invalid(draft.error.issues[0]?.message);
   const count = bulkCountSchema.safeParse(countInput);
   if (!count.success) return invalid(count.error.issues[0]?.message);
+  // Plan checks (the database enforces the account limit too).
+  const ent = await loadEntitlements(s.supabase, s.user.id);
+  if (count.data > 1 && !can(ent, "bulk")) return invalid("Adding several identical accounts at once is part of the Elite plan. Add them one at a time, or upgrade under Billing.");
+  if (ent.accountLimit !== null) {
+    const { count: active } = await s.supabase.from("trading_accounts").select("id", { count: "exact", head: true }).is("archived_at", null);
+    if ((active ?? 0) + count.data > ent.accountLimit) return invalid(ACCOUNT_LIMIT_MESSAGE);
+  }
   const result = await createAccounts(s.supabase, s.user.id, draft.data, count.data);
   return result.ok ? saved() : result;
 }

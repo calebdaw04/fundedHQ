@@ -5,14 +5,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronsLeft, Menu, X } from "lucide-react";
 import { navHref, WORKSPACE_NAV } from "./nav";
+import { useWorkspace } from "@/lib/workspace/context";
+import { can, planFor, PLAN_NAME } from "@/lib/billing/plans";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
 function NavLinks({ basePath, collapsed, onNavigate }: { basePath: string; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { entitlements, notifications } = useWorkspace();
+  const unread = notifications.filter((n) => !n.read).length;
   return (
     <ul className="space-y-0.5">
-      {WORKSPACE_NAV.map(({ segment, label, icon: Icon, milestone }) => {
+      {WORKSPACE_NAV.map(({ segment, label, icon: Icon, milestone, feature }) => {
+        const locked = feature ? !can(entitlements, feature) : false;
         const href = navHref(basePath, segment);
         const active = segment === "" ? pathname === basePath : pathname.startsWith(href);
         return (
@@ -33,6 +38,8 @@ function NavLinks({ basePath, collapsed, onNavigate }: { basePath: string; colla
                 <>
                   <span className="flex-1 truncate">{label}</span>
                   {milestone ? <span className="text-[10px] text-subtle">Soon</span> : null}
+                  {segment === "notifications" && unread && !locked ? <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-bg">{unread}</span> : null}
+                  {locked && feature ? <span className="rounded border border-accent/30 px-1 text-[10px] text-accent">{PLAN_NAME[planFor(feature)]}</span> : null}
                 </>
               ) : (
                 <span className="sr-only">{label}</span>

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { describeSplit, formatCents, parseMoneyToCents, splitScheduleOf, type AccountType, type DrawdownMethod, type DrawdownRuleSet, type SplitSchedule } from "@/lib/engine";
+import { can } from "@/lib/billing/plans";
 import { newerVersion, templateDifferences, templatePayout, templatesFor, type RuleTemplate } from "@/lib/rules/template";
 import { appliesTo, TemplateSource, VerificationBadge } from "./rule-template-card";
 import { splitsForFirm } from "@/lib/firm-splits";
@@ -33,7 +34,8 @@ const dollars = (c: number | null | undefined) => (c === null || c === undefined
 const sameSchedule = (a: SplitSchedule | null, b: SplitSchedule | null) => JSON.stringify(a) === JSON.stringify(b);
 
 export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
-  const { actions, today, mode, ruleTemplates } = useWorkspace();
+  const { actions, today, mode, ruleTemplates, entitlements, basePath } = useWorkspace();
+  const canBulk = can(entitlements, "bulk");
   const editing = Boolean(account);
   const firmOptions = React.useMemo(() => [...FIRM_OPTIONS, ...[...new Set(ruleTemplates.map((t) => t.firmName))].filter((f) => !FIRM_OPTIONS.includes(f)).sort()], [ruleTemplates]);
   const [error, setError] = React.useState<string | null>(null);
@@ -359,7 +361,8 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         )}
 
         <Field label="Notes"><Input name="notes" placeholder="Optional" defaultValue={account?.notes} /></Field>
-        {!editing ? <Field label="Number of identical accounts" hint="Up to 50"><Input name="count" inputMode="numeric" defaultValue="1" className="max-w-32" /></Field> : null}
+        {!editing && canBulk ? <Field label="Number of identical accounts" hint="Up to 50"><Input name="count" inputMode="numeric" defaultValue="1" className="max-w-32" /></Field> : null}
+        {!editing && !canBulk ? <p className="text-xs text-subtle">Adding several identical accounts at once is part of Elite. <a href={`${basePath}/billing`} className="underline">See plans</a></p> : null}
         {editing && account!.feesPaid > 0 ? <p className="text-xs text-subtle">Fees recorded for this account: {formatCents(account!.feesPaid)}. Add or change fees on the Expenses page, linked to this account.</p> : null}
         {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
         <div className="flex justify-end gap-2">

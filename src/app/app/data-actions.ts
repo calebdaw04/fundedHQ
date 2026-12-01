@@ -1,7 +1,9 @@
 "use server";
 
 import { audit, dbError } from "@/lib/data/accounts.server";
-import { invalid, revalidateWorkspace, session, SIGNED_OUT } from "@/lib/data/session.server";
+import { invalid, revalidateWorkspace, session, SIGNED_OUT, type Supabase } from "@/lib/data/session.server";
+import { loadEntitlements } from "@/lib/data/entitlements.server";
+import { can, FEATURE_LABEL, planFor, PLAN_NAME, type Feature } from "@/lib/billing/plans";
 import { accountIdSchema, latestAllowedDate } from "@/lib/validation/account";
 import { expenseInputSchema } from "@/lib/validation/expense";
 import { importPayloadSchema } from "@/lib/validation/import";
@@ -13,6 +15,12 @@ import type { ActionResult } from "@/lib/validation/result";
  */
 
 const FUTURE: ActionResult = { ok: false, error: "Pick a date that isn’t in the future." };
+
+/** Null when the plan includes the feature, otherwise an upgrade message. */
+async function needs(supabase: Supabase, userId: string, feature: Feature): Promise<ActionResult | null> {
+  const ent = await loadEntitlements(supabase, userId);
+  return can(ent, feature) ? null : { ok: false, error: `${FEATURE_LABEL[feature]} is part of the ${PLAN_NAME[planFor(feature)]} plan. Upgrade under Billing to use it.` };
+}
 
 function expenseRow(input: ReturnType<typeof expenseInputSchema.parse>) {
   return {
@@ -32,6 +40,8 @@ async function accountExists(supabase: NonNullable<Awaited<ReturnType<typeof ses
 export async function addExpenseAction(input: unknown): Promise<ActionResult> {
   const s = await session();
   if (!s) return SIGNED_OUT;
+  const gate = await needs(s.supabase, s.user.id, "expenses");
+  if (gate) return gate;
   const parsed = expenseInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues[0]?.message);
   if (parsed.data.date > latestAllowedDate()) return FUTURE;
@@ -46,6 +56,8 @@ export async function addExpenseAction(input: unknown): Promise<ActionResult> {
 export async function updateExpenseAction(idInput: unknown, input: unknown): Promise<ActionResult> {
   const s = await session();
   if (!s) return SIGNED_OUT;
+  const gate = await needs(s.supabase, s.user.id, "expenses");
+  if (gate) return gate;
   const id = accountIdSchema.safeParse(idInput);
   if (!id.success) return invalid("That expense no longer exists.");
   const parsed = expenseInputSchema.safeParse(input);
@@ -63,6 +75,8 @@ export async function updateExpenseAction(idInput: unknown, input: unknown): Pro
 export async function deleteExpenseAction(idInput: unknown): Promise<ActionResult> {
   const s = await session();
   if (!s) return SIGNED_OUT;
+  const gate = await needs(s.supabase, s.user.id, "expenses");
+  if (gate) return gate;
   const id = accountIdSchema.safeParse(idInput);
   if (!id.success) return invalid("That expense no longer exists.");
   const { error } = await s.supabase.from("expenses").delete().eq("id", id.data);
@@ -82,6 +96,8 @@ const CHUNK = 500;
 export async function importCsvAction(accountIdInput: unknown, payloadInput: unknown): Promise<ActionResult<{ days: number; trades: number }>> {
   const s = await session();
   if (!s) return SIGNED_OUT;
+  const gate = await needs(s.supabase, s.user.id, "csv");
+  if (gate) return gate as ActionResult<{ days: number; trades: number }>;
   const accountId = accountIdSchema.safeParse(accountIdInput);
   if (!accountId.success || !(await accountExists(s.supabase, accountId.data))) return { ok: false, error: "That account no longer exists." };
   const parsed = importPayloadSchema.safeParse(payloadInput);

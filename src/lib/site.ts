@@ -94,6 +94,7 @@ export interface Plan {
   highlighted?: boolean;
 }
 
+/** Published pricing. Entitlements live in src/lib/billing/plans.ts; keep the two in step. */
 export const plans: Plan[] = [
   {
     id: "free",

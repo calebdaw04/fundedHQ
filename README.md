@@ -4,7 +4,7 @@
 
 FundedHQ is a prop firm account management platform for futures day traders: every evaluation and funded account in one place, with drawdown monitoring, payout eligibility estimates, consistency tracking and real trading-business profitability.
 
-> Status: Milestones 1–4 are built: landing page and demo; sign-in and saved accounts; the calculation engine, Firm Rules and rule templates; calendar, expenses, analytics and CSV import. Billing, notifications and the admin area are still to come. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
+> Status: Milestones 1–5 are built: landing page and demo; sign-in and saved accounts; the calculation engine, Firm Rules and rule templates; calendar, expenses, analytics and CSV import; plans, Stripe billing (test mode) and notifications. The admin dashboard and release prep (Milestone 6) are still to come. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
 
 ## Tech stack
 
@@ -131,11 +131,37 @@ Then sign up at `/signup`, confirm the email, answer the onboarding questions an
 - Every page and Server Action checks the user again; Postgres row-level security limits every query to the user's own rows, and column grants stop users editing their plan, status flags or audit logs.
 - The service-role key is only used in `src/lib/supabase/admin.ts`, which is marked `server-only`.
 
-## Stripe setup (Milestone 5)
+## Plans, billing and notifications (Milestone 5)
 
-1. In test mode, create products **Pro** ($29.99/month) and **Elite** ($59.99/month) and copy their price IDs into `STRIPE_PRICE_PRO_MONTHLY` and `STRIPE_PRICE_ELITE_MONTHLY`.
-2. Forward webhooks locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook` and set `STRIPE_WEBHOOK_SECRET`.
-3. Enable the customer billing portal in the Stripe dashboard.
+**Plans** follow the published pricing (`src/lib/site.ts`); what each includes is in `src/lib/billing/plans.ts`:
+
+| | Free | Pro | Elite |
+|---|---|---|---|
+| Active accounts | 2 | 20 | fair use (500) |
+| Overview, My Accounts, Risk Monitor, Firm Rules, Settings | ✓ | ✓ | ✓ |
+| Payout Center, Consistency, Calendar, Expenses, CSV import/export, Notifications | | ✓ | ✓ |
+| Analytics, adding several identical accounts at once | | | ✓ |
+
+Admins get everything. Limits are checked in the Server Actions and the account limit again by a database trigger (`20261201020000_plan_account_limits.sql`). Archiving an account frees a slot. Downgrading keeps existing accounts; new ones can’t be added past the limit.
+
+### Stripe (test mode only)
+
+FundedHQ refuses a live key (`sk_live_…`) unless `STRIPE_ALLOW_LIVE=true` is also set, and ignores live-mode webhook events otherwise. Don’t set it without explicit authorisation.
+
+1. In the Stripe dashboard, switch on **Test mode**.
+2. **Product catalogue → Add product**: “FundedHQ Pro”, recurring $29.99/month; then “FundedHQ Elite”, $59.99/month. Copy each price ID (`price_…`) into `STRIPE_PRICE_PRO_MONTHLY` and `STRIPE_PRICE_ELITE_MONTHLY`.
+3. **Developers → API keys**: copy the test secret key (`sk_test_…`) into `STRIPE_SECRET_KEY`.
+4. **Settings → Billing → Customer portal**: activate the test-mode portal (lets users change plan, update the card or cancel).
+5. Webhooks on your computer: install the Stripe CLI, run `stripe login`, then `stripe listen --forward-to localhost:3000/api/stripe/webhook`. Copy the `whsec_…` it prints into `STRIPE_WEBHOOK_SECRET` and restart `npm run dev`. (For a deployed site, add an endpoint for `/api/stripe/webhook` with the events `checkout.session.completed` and `customer.subscription.*`.)
+6. On **Billing**, choose Pro and pay with the test card `4242 4242 4242 4242`, any future date, any CVC. The plan updates when the webhook arrives.
+
+The webhook verifies Stripe’s signature, re-reads the subscription from Stripe (so retries and out-of-order events are safe), and writes it with the service-role key — users can’t edit their own subscription row. Deleting a FundedHQ account cancels its subscription first.
+
+### Notifications and email
+
+Alerts (`src/lib/notifications/rules.ts`): account breached, drawdown high risk / caution, today’s loss near the daily limit, payout may be available (estimate), consistency above the limit, evaluation target reached, no data for 3+ trading days, newer rule version published. Each has a stable key, so the same situation never alerts twice. They’re worked out after each page load and saved change (in the background, using the service-role key) and on a schedule by `/api/cron/notifications` (`vercel.json`: weekdays 12:30 UTC; needs `Authorization: Bearer $CRON_SECRET`). Users choose in-app and/or email, per type, on the Notifications page. “Today” uses the time zone in Settings.
+
+Email uses **Resend**: create an API key at resend.com and set `RESEND_API_KEY`. For testing, `EMAIL_FROM="FundedHQ <onboarding@resend.dev>"` can only send to your own Resend account’s email; verify a domain before emailing anyone else. New alerts go out as one digest email.
 
 ## Deployment
 

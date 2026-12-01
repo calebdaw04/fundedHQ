@@ -11,12 +11,22 @@ const DAILY_COLUMNS = "account_id, trade_date, net_pnl_cents, trades, winning_tr
 const PAYOUT_COLUMNS = "id, account_id, payout_date, gross_amount_cents, net_received_cents, deducted_from_balance";
 const EXPENSE_COLUMNS = "id, account_id, category, description, amount_cents, incurred_on";
 
-/** Loads everything the workspace screens need for the signed-in user (RLS scopes it). */
-export async function loadWorkspace(supabase: Supabase, accountId?: string) {
+/**
+ * Loads everything the workspace screens need. With the user's own client, RLS
+ * scopes it. With the service-role client (cron jobs), pass `userId`: every
+ * query is then filtered to that user explicitly.
+ */
+export async function loadWorkspace(supabase: Supabase, accountId?: string, userId?: string) {
   let accountsQ = supabase.from("trading_accounts").select(ACCOUNT_COLUMNS).order("created_at");
   let dailyQ = supabase.from("daily_pnl").select(DAILY_COLUMNS);
   let payoutsQ = supabase.from("payouts").select(PAYOUT_COLUMNS).order("payout_date");
   let expensesQ = supabase.from("expenses").select(EXPENSE_COLUMNS);
+  if (userId) {
+    accountsQ = accountsQ.eq("user_id", userId);
+    dailyQ = dailyQ.eq("user_id", userId);
+    payoutsQ = payoutsQ.eq("user_id", userId);
+    expensesQ = expensesQ.eq("user_id", userId);
+  }
   if (accountId) {
     accountsQ = accountsQ.eq("id", accountId);
     dailyQ = dailyQ.eq("account_id", accountId);

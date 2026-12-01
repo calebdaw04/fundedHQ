@@ -80,8 +80,10 @@ test.describe("demo workspace", () => {
     }
   });
 
-  test("planned sections are labelled as not built", async ({ page }) => {
+  test("billing in the demo shows the plans without taking payment", async ({ page }) => {
     await page.goto("/demo/billing");
-    await expect(page.getByText(/Not built yet/)).toBeVisible();
+    await expect(page.getByText(/The demo includes every feature/)).toBeVisible();
+    await expect(page.getByText("$29.99")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Choose Pro/ })).toHaveCount(0);
   });
 });

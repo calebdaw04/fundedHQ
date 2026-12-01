@@ -7,6 +7,9 @@ import { createDemoAccounts, createDemoExpenses, newId } from "./data";
 import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense } from "./model";
 import type { ImportPayload } from "@/lib/import/types";
 import { createDemoTemplates } from "./rule-templates";
+import { ALL_ACCESS } from "@/lib/billing/plans";
+import { computeAlerts, typeEnabled } from "@/lib/notifications/rules";
+import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
 
 const DEMO_TEMPLATES = createDemoTemplates();
 import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "@/lib/workspace/context";
@@ -213,6 +216,21 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
   }, [state]);
   const derived = React.useMemo(() => (state ? accounts.map((a) => deriveAccount(a, state.today)) : []), [state, accounts]);
 
+  // Demo notifications are worked out live from the demo accounts and kept in memory.
+  const [readIds, setReadIds] = React.useState<ReadonlySet<string>>(new Set());
+  const [deletedIds, setDeletedIds] = React.useState<ReadonlySet<string>>(new Set());
+  const [prefs, setPrefs] = React.useState<NotificationPrefs>({ inApp: true, email: false, types: {} });
+  const notifications: AppNotification[] = React.useMemo(() => {
+    if (!state) return [];
+    return computeAlerts(derived, DEMO_TEMPLATES, state.today)
+      .filter((a) => typeEnabled(prefs.types, a.type) && !deletedIds.has(a.dedupeKey))
+      .map((a) => ({ id: a.dedupeKey, type: a.type, title: a.title, body: a.body, accountId: a.accountId, read: readIds.has(a.dedupeKey) || !prefs.inApp, createdAt: `${state.today}T12:00:00Z` }));
+  }, [state, derived, readIds, deletedIds, prefs]);
+  const notificationsRef = React.useRef(notifications);
+  React.useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
+
   const derivedRef = React.useRef(derived);
   React.useEffect(() => {
     derivedRef.current = derived;
@@ -236,6 +254,13 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
       addExpense: async (expense) => (dispatch({ type: "addExpense", expense }), OK),
       updateExpense: async (id, expense) => (dispatch({ type: "updateExpense", id, expense }), OK),
       removeExpense: async (id) => (dispatch({ type: "removeExpense", id }), OK),
+      markNotificationsRead: async (ids) => {
+        const list = ids === "all" ? notificationsRef.current.map((n) => n.id) : ids;
+        setReadIds((prev) => new Set([...prev, ...list]));
+        return OK;
+      },
+      deleteNotification: async (id) => (setDeletedIds((prev) => new Set([...prev, id])), OK),
+      updateNotificationPrefs: async (p) => (setPrefs(p), OK),
       importCsv: async (accountId, payload) => {
         dispatch({ type: "import", accountId, payload });
         return { ok: true, data: { days: payload.days.length, trades: payload.trades.length } };
@@ -260,6 +285,10 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
     derived,
     expenses: value.expenses,
     ruleTemplates: DEMO_TEMPLATES,
+    notifications,
+    notificationPrefs: prefs,
+    emailAvailable: false,
+    entitlements: ALL_ACCESS,
     canEditRules: false,
     basePath,
     actions,

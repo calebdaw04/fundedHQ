@@ -12,7 +12,7 @@ export default async function SettingsPage() {
   if (!data.user) redirect("/login?next=/app/settings");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name, caution_at_or_below_bps, high_risk_below_bps")
+    .select("display_name, caution_at_or_below_bps, high_risk_below_bps, timezone")
     .eq("id", data.user.id)
     .maybeSingle();
   return (
@@ -23,6 +23,7 @@ export default async function SettingsPage() {
         displayName={(profile?.display_name as string | null) ?? ""}
         cautionPct={((profile?.caution_at_or_below_bps as number | undefined) ?? 5000) / 100}
         highRiskPct={((profile?.high_risk_below_bps as number | undefined) ?? 2500) / 100}
+        timezone={(profile?.timezone as string | undefined) ?? "America/Chicago"}
       />
     </div>
   );
