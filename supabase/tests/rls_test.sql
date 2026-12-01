@@ -1,0 +1,121 @@
+-- Row-level security tests. Run with scripts/test-db.sh (needs a local Postgres).
+\set ON_ERROR_STOP 1
+-- Helpers -------------------------------------------------------------------
+create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), false);
+  execute 'set role ' || case when uid is null then 'anon' else 'authenticated' end;
+end $$;
+create or replace function pg_temp.must_fail(label text, stmt text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    raise notice 'PASS  %  (blocked: %)', label, sqlerrm;
+    return;
+  end;
+  raise exception 'FAIL  % — statement was allowed: %', label, stmt;
+end $$;
+create or replace function pg_temp.must_equal(label text, got bigint, want bigint) returns void language plpgsql as $$
+begin
+  if got is distinct from want then raise exception 'FAIL  % — got %, want %', label, got, want; end if;
+  raise notice 'PASS  %  (%)', label, got;
+end $$;
+
+-- Two users ------------------------------------------------------------------
+insert into auth.users (id, email) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@example.com'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'b@example.com');
+select pg_temp.must_equal('signup creates profile, preferences, free subscription',
+  (select count(*) from public.profiles) + (select count(*) from public.notification_preferences) + (select count(*) from public.subscriptions where plan = 'free'), 6);
+
+-- A creates an account and data ------------------------------------------------
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+insert into public.trading_accounts (id, user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
+values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'A eval', 'Topstep', 'evaluation', 5000000, 5000000, 'eod_trailing', 200000);
+insert into public.daily_pnl (account_id, user_id, trade_date, net_pnl_cents, source) values
+  ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-11-30', 25000, 'manual'),
+  ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-11-30', 24000, 'csv_import');
+select pg_temp.must_equal('manual and imported rows for the same date coexist (merged by the app)', (select count(*) from public.daily_pnl), 2);
+select pg_temp.must_fail('duplicate day for the same source',
+  $q$insert into public.daily_pnl (account_id, user_id, trade_date, net_pnl_cents, source) values ('11111111-1111-1111-1111-111111111111','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','2026-11-30',1,'manual')$q$);
+select pg_temp.must_fail('A creating an account owned by B',
+  $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','x','Topstep','evaluation',1,1,'static',1)$q$);
+select pg_temp.must_fail('moving an account to another user',
+  $q$update public.trading_accounts set user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' where id = '11111111-1111-1111-1111-111111111111'$q$);
+select pg_temp.must_fail('hard daily-loss breach without a daily limit',
+  $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents, daily_loss_hard_breach) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','x','Alpha Funded','evaluation',5000000,5000000,'static',250000,true)$q$);
+select pg_temp.must_fail('negative account size',
+  $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','x','Topstep','evaluation',-5,1,'static',1)$q$);
+insert into public.trading_accounts (user_id, nickname, identifier, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
+values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'A dup 1', 'XFA-1', 'Topstep', 'sim_funded', 5000000, 5000000, 'eod_trailing', 200000);
+select pg_temp.must_fail('duplicate identifier at the same firm (case-insensitive)',
+  $q$insert into public.trading_accounts (user_id, nickname, identifier, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','A dup 2','xfa-1','topstep','sim_funded',5000000,5000000,'eod_trailing',200000)$q$);
+insert into public.payouts (account_id, user_id, payout_date, gross_amount_cents) values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-11-30', 100000);
+insert into public.expenses (id, user_id, account_id, category, amount_cents, incurred_on) values ('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'evaluation_fee', 9900, '2026-11-01');
+
+-- Profile, subscription, audit -------------------------------------------------
+update public.profiles set display_name = 'Trader A' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select pg_temp.must_fail('making yourself an admin', $q$update public.profiles set role = 'admin' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$);
+select pg_temp.must_fail('upgrading your own plan', $q$update public.subscriptions set plan = 'elite' where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$);
+select pg_temp.must_fail('inserting your own subscription row', $q$insert into public.subscriptions (user_id, plan) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','pro')$q$);
+insert into public.audit_logs (user_id, action) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'account.create');
+select pg_temp.must_fail('writing an audit entry as someone else', $q$insert into public.audit_logs (user_id, action) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','x')$q$);
+select pg_temp.must_equal('non-admins can''t read the audit log', (select count(*) from public.audit_logs), 0);
+select pg_temp.must_fail('editing an audit entry', $q$update public.audit_logs set action = 'x'$q$);
+
+-- B can't see or touch A's data -------------------------------------------------
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select pg_temp.must_equal('B sees none of A''s accounts', (select count(*) from public.trading_accounts), 0);
+select pg_temp.must_equal('B sees none of A''s daily P&L', (select count(*) from public.daily_pnl), 0);
+select pg_temp.must_equal('B sees none of A''s payouts', (select count(*) from public.payouts), 0);
+select pg_temp.must_equal('B sees none of A''s expenses', (select count(*) from public.expenses), 0);
+select pg_temp.must_equal('B sees only their own profile', (select count(*) from public.profiles), 1);
+with u as (update public.trading_accounts set nickname = 'hacked' returning 1) select pg_temp.must_equal('B''s update touches nothing', (select count(*) from u), 0);
+with d as (delete from public.trading_accounts returning 1) select pg_temp.must_equal('B''s delete removes nothing', (select count(*) from d), 0);
+select pg_temp.must_fail('B adding a day to A''s account',
+  $q$insert into public.daily_pnl (account_id, user_id, trade_date, net_pnl_cents) values ('11111111-1111-1111-1111-111111111111','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','2026-11-29',1)$q$);
+select pg_temp.must_fail('B recording a payout on A''s account',
+  $q$insert into public.payouts (account_id, user_id, payout_date, gross_amount_cents) values ('11111111-1111-1111-1111-111111111111','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','2026-11-29',100)$q$);
+select pg_temp.must_fail('B linking an expense to A''s account',
+  $q$insert into public.expenses (user_id, account_id, category, amount_cents, incurred_on) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','11111111-1111-1111-1111-111111111111','other',100,'2026-11-29')$q$);
+
+-- Signed-out visitors ------------------------------------------------------------
+select pg_temp.as_user(null);
+select pg_temp.must_equal('signed-out visitors see no accounts', (select count(*) from public.trading_accounts), 0);
+select pg_temp.must_equal('signed-out visitors can read the firm list', (select count(*) from public.prop_firms), 9);
+select pg_temp.must_fail('signed-out visitors can''t add firms', $q$insert into public.prop_firms (name, slug) values ('Fake','fake')$q$);
+
+-- Notifications: only read_at can change ------------------------------------------
+reset role;
+insert into public.notifications (user_id, type, title, dedupe_key) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'drawdown_caution', 'Caution', 'dd:1');
+select pg_temp.must_fail('duplicate notification (dedupe key)', $q$insert into public.notifications (user_id, type, title, dedupe_key) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','drawdown_caution','Caution','dd:1')$q$);
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+update public.notifications set read_at = now();
+select pg_temp.must_fail('editing a notification''s text', $q$update public.notifications set title = 'x'$q$);
+
+-- Rule versions: only published ones are visible -----------------------------------
+reset role;
+insert into public.rule_versions (firm_id, account_type, version, effective_date, status)
+  select id, 'evaluation', 1, '2026-01-01', 'draft' from public.prop_firms where slug = 'topstep';
+insert into public.rule_versions (firm_id, account_type, version, effective_date, status)
+  select id, 'evaluation', 2, '2026-06-01', 'published' from public.prop_firms where slug = 'topstep';
+select pg_temp.must_fail('marking a rule verified without a source',
+  $q$insert into public.rule_versions (firm_id, account_type, version, effective_date, verification) select id, 'evaluation', 3, '2026-07-01', 'verified' from public.prop_firms where slug = 'topstep'$q$);
+select pg_temp.as_user(null);
+select pg_temp.must_equal('visitors see published rule versions only', (select count(*) from public.rule_versions), 1);
+
+-- Deleting an account keeps its expenses; deleting the user removes everything ------
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+delete from public.trading_accounts where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.must_equal('expense kept after its account is deleted', (select count(*) from public.expenses where account_id is null), 1);
+select pg_temp.must_equal('daily P&L and payouts go with the account', (select count(*) from public.daily_pnl) + (select count(*) from public.payouts), 0);
+reset role;
+delete from auth.users where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select pg_temp.must_equal('deleting the user removes all their rows',
+  (select count(*) from public.trading_accounts where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
+  + (select count(*) from public.expenses where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
+  + (select count(*) from public.profiles where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
+  + (select count(*) from public.notifications where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 0);
+select pg_temp.must_equal('audit entries are kept, detached from the deleted user', (select count(*) from public.audit_logs where user_id is null), 1);
+select 'ALL RLS TESTS PASSED' as result;
