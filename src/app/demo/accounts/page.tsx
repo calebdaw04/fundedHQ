@@ -19,15 +19,13 @@ type Modal =
   | { kind: "delete"; d: DerivedAccount }
   | null;
 
-export default function AccountsPage() {
+export default function AccountsPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
   const { ready, derived, dispatch } = useDemo();
-  const [modal, setModal] = React.useState<Modal>(null);
+  // "Add account" links elsewhere open this page with ?add=1.
+  const { add } = React.use(searchParams);
+  const [modal, setModal] = React.useState<Modal>(add === "1" ? { kind: "add" } : null);
   const [showArchived, setShowArchived] = React.useState(false);
   const [query, setQuery] = React.useState("");
-
-  React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("add") === "1") setModal({ kind: "add" });
-  }, []);
 
   const rows = derived
     .filter((d) => showArchived || !d.account.archived)

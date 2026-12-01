@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useDemo } from "@/lib/demo/store";
+import type { DerivedAccount } from "@/lib/demo/model";
 import {
   computeConsistency,
   consistencyPeriodDays,
@@ -28,7 +29,23 @@ export default function ConsistencyPage() {
   const accounts = derived.filter((d) => !d.account.archived);
   const [id, setId] = React.useState<string>("");
   const d = accounts.find((a) => a.account.id === id) ?? accounts[0];
-  const accountRule = d?.account.payoutRules?.consistency;
+  if (!ready || !d) return <div className="h-72 animate-pulse rounded-lg bg-card" />;
+  // Keyed by account so the overrides below start fresh for each account.
+  return <ConsistencyView key={d.account.id} d={d} accounts={accounts} onSelect={setId} today={today} />;
+}
+
+function ConsistencyView({
+  d,
+  accounts,
+  onSelect,
+  today,
+}: {
+  d: DerivedAccount;
+  accounts: DerivedAccount[];
+  onSelect: (id: string) => void;
+  today: string;
+}) {
+  const accountRule = d.account.payoutRules?.consistency;
   const defaults: ConsistencyRuleSet =
     accountRule && accountRule !== "none" ? accountRule : { maxLargestDayBps: 3_000, period: "since_last_payout", qualifyingDayMinimum: 0 };
 
@@ -36,11 +53,6 @@ export default function ConsistencyPage() {
   const [period, setPeriod] = React.useState<ConsistencyRuleSet["period"] | "">("");
   const [minDay, setMinDay] = React.useState("");
   const [hypo, setHypo] = React.useState("");
-
-  // Reset overrides when the account changes.
-  React.useEffect(() => { setThreshold(""); setPeriod(""); setMinDay(""); setHypo(""); }, [d?.account.id]);
-
-  if (!ready || !d) return <div className="h-72 animate-pulse rounded-lg bg-card" />;
 
   const thresholdBps = threshold ? Math.round(Number(threshold) * 100) : defaults.maxLargestDayBps;
   const minCents = minDay ? parseMoneyToCents(minDay) : defaults.qualifyingDayMinimum;
@@ -65,7 +77,7 @@ export default function ConsistencyPage() {
       <Card>
         <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Account">
-            <Select value={d.account.id} onChange={(e) => setId(e.target.value)}>
+            <Select value={d.account.id} onChange={(e) => onSelect(e.target.value)}>
               {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.nickname}</option>)}
             </Select>
           </Field>
