@@ -1,6 +1,7 @@
 /** Supabase settings. The anon key is safe in the browser; RLS protects the data. */
 export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-export const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+// Supabase's newer "publishable" key and the legacy "anon" key both work here.
+export const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 export function isSupabaseConfigured(): boolean {
   return /^https?:\/\//.test(supabaseUrl) && supabaseAnonKey.length > 0;

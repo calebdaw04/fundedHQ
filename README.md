@@ -81,7 +81,7 @@ Firm rules are never hardcoded or invented. Templates record their official sour
 
 See [`.env.example`](./.env.example). Highlights:
 
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — browser-safe.
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — browser-safe.
 - `SUPABASE_SERVICE_ROLE_KEY` — **server only**; never prefix with `NEXT_PUBLIC_`.
 - `STRIPE_*` — use **test mode** keys during development.
 - `RESEND_API_KEY`, `EMAIL_FROM` — transactional email.
@@ -92,7 +92,7 @@ The demo at `/demo` works without any of this. Signing up and saving accounts ne
 
 1. **Create a project** at [supabase.com](https://supabase.com) (free tier is fine), or run `supabase start` locally with the Supabase CLI.
 2. **Create the tables.** In the Supabase dashboard open **SQL Editor**, paste the whole of `supabase/migrations/20261201000000_initial_schema.sql`, run it, then do the same with `supabase/seed.sql` (the firm list). With the CLI: `supabase link` then `supabase db push`.
-3. **Add the keys.** Copy `.env.example` to `.env.local`. From **Project Settings → API** copy the Project URL into `NEXT_PUBLIC_SUPABASE_URL`, the `anon` public key into `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the `service_role` key into `SUPABASE_SERVICE_ROLE_KEY` (server only — used for account deletion; never prefix it with `NEXT_PUBLIC_`). Restart `npm run dev`.
+3. **Add the keys.** Copy `.env.example` to `.env.local`. From the **Connect** button (or **Project Settings → API Keys**) copy the Project URL into `NEXT_PUBLIC_SUPABASE_URL`, the publishable key into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and the secret key (or legacy `service_role` key) into `SUPABASE_SERVICE_ROLE_KEY` (server only — used for account deletion; never prefix it with `NEXT_PUBLIC_`). Restart `npm run dev`.
 4. **Set the redirect URLs.** In **Authentication → URL Configuration** set *Site URL* to `http://localhost:3000` (your real domain later) and add `http://localhost:3000/auth/callback` to *Redirect URLs*.
 5. **Email confirmation** is on by default (Authentication → Providers → Email). Supabase's built-in email sender is rate-limited and meant for testing; add custom SMTP (for example Resend) before real users sign up.
 6. **Google sign-in (optional).** Enable Google under Authentication → Providers with a Google Cloud OAuth client whose redirect URI is the callback URL Supabase shows there, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
