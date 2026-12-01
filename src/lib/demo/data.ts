@@ -44,6 +44,7 @@ const trailing = (max: Cents, stopsAt: Cents | null, daily: Cents | null = null)
   dailyLossLimit: daily,
   basis: "balance",
   withdrawalResetsHighWater: false,
+  dailyLossHardBreach: false,
 });
 
 const illustrativePayout = (overrides: Partial<PayoutRuleSet> = {}): PayoutRuleSet => ({
@@ -200,6 +201,24 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 19_900,
+    }),
+    account(today, {
+      nickname: "Alpha Funded 50K eval",
+      identifier: "ALF-50K-EV-05",
+      firm: "Alpha Funded",
+      plan: "50K",
+      type: "evaluation",
+      platform: "Not set",
+      purchaseDate: addDays(today, -9),
+      activationDate: null,
+      accountSize: 5_000_000,
+      ledger: { startingBalance: 5_000_000, days: fixedSeries(today, [35_000, -42_000, 28_000, 51_000, -18_000]), payouts: [] },
+      // Daily loss limit is a hard breach at this firm (owner's note; confirm with the firm).
+      drawdownRules: { ...trailing(200_000, 5_000_000, 100_000), dailyLossHardBreach: true },
+      payoutRules: null,
+      profitTarget: 300_000,
+      minTradingDaysToPass: 5,
+      feesPaid: 15_900,
     }),
     account(today, {
       nickname: "TPT 50K eval",

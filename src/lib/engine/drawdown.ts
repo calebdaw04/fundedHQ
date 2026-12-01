@@ -45,6 +45,11 @@ export interface DrawdownResult {
   utilizationBps: Bps;
   status: RiskStatus;
   daily: DailyLossResult | null;
+  /**
+   * First logged day whose loss reached the daily limit, when the limit is a hard
+   * breach. Based on end-of-day P&L, so an intraday breach may have come earlier.
+   */
+  dailyLossBreachDate: IsoDate | null;
   /** Worst of the drawdown and daily-loss status. */
   overallStatus: RiskStatus;
   /** True when the result depends on data that is not available (e.g. intraday highs). */
@@ -244,6 +249,19 @@ export function computeDrawdown(
     }
   }
 
+  let dailyLossBreachDate: IsoDate | null = null;
+  if (rules.dailyLossHardBreach && rules.dailyLossLimit !== null) {
+    const limit = rules.dailyLossLimit;
+    dailyLossBreachDate = state.sortedDays.find((d) => d.netPnl <= -limit)?.date ?? null;
+    if (dailyLossBreachDate) {
+      notes.push(
+        `The daily loss limit was reached on ${dailyLossBreachDate}, which this account treats as a hard breach. This uses logged end-of-day P&L; an intraday loss could have breached earlier.`,
+      );
+    } else if (ledger.days.some((d) => d.intradayHighBalance == null)) {
+      notes.push("Daily loss is a hard breach on this account. Only logged end-of-day P&L is checked, so intraday breaches can be missed.");
+    }
+  }
+
   if (state.balance < 0) notes.push("The recorded balance is negative. Check the account's starting balance and history.");
 
   return {
@@ -259,7 +277,8 @@ export function computeDrawdown(
     utilizationBps,
     status,
     daily,
-    overallStatus: daily ? worseStatus(status, daily.status) : status,
+    dailyLossBreachDate,
+    overallStatus: dailyLossBreachDate ? "potential_breach" : daily ? worseStatus(status, daily.status) : status,
     isEstimate,
     notes,
   };

@@ -28,6 +28,7 @@ export const STATIC_2500: DrawdownRuleSet = {
   dailyLossLimit: null,
   basis: "balance",
   withdrawalResetsHighWater: false,
+  dailyLossHardBreach: false,
 };
 
 export const EOD_2500: DrawdownRuleSet = { ...STATIC_2500, method: "eod_trailing" };

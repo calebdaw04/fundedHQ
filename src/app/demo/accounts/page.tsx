@@ -11,7 +11,7 @@ import { Card, Field, Input, Select } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { AccountStatusBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { shortDate } from "@/lib/utils";
-import { FIRM_OPTIONS } from "@/lib/site";
+import { FIRM_NOTES, FIRM_OPTIONS } from "@/lib/site";
 
 type Modal =
   | { kind: "add" }
@@ -90,7 +90,7 @@ export default function AccountsPage({ searchParams }: { searchParams: Promise<{
                   <td className="px-3 py-3">
                     <AccountStatusBadge status={d.status} />
                     {d.breachReason ? (
-                      <div className="mt-1 text-[11px] text-subtle">{d.breachReason === "threshold" ? "Hit max drawdown" : "Marked by you"}</div>
+                      <div className="mt-1 text-[11px] text-subtle">{d.breachReason === "threshold" ? "Hit max drawdown" : d.breachReason === "daily_loss" ? `Hit daily loss limit (hard breach) on ${shortDate(d.drawdown.dailyLossBreachDate)}` : "Marked by you"}</div>
                     ) : null}
                   </td>
                   <td className="px-3 py-3 text-xs text-subtle">
@@ -150,7 +150,7 @@ function RowMenu({ d, onOpen, dispatch }: { d: DerivedAccount; onOpen: (m: Modal
           {item(<PencilLine />, "Update balance / P&L", () => onOpen({ kind: "balance", d }))}
           {d.account.type !== "evaluation" ? item(<Wallet />, "Record payout", () => onOpen({ kind: "payout", d })) : null}
           {item(<Copy />, "Duplicate", () => dispatch({ type: "duplicate", id }))}
-          {d.breachReason === "threshold" ? null : item(<XCircle />, d.account.failed ? "Mark not breached" : "Mark breached", () => dispatch({ type: "markFailed", id, failed: !d.account.failed }))}
+          {d.breachReason === "threshold" || d.breachReason === "daily_loss" ? null : item(<XCircle />, d.account.failed ? "Mark not breached" : "Mark breached", () => dispatch({ type: "markFailed", id, failed: !d.account.failed }))}
           {d.account.archived
             ? item(<ArchiveRestore />, "Unarchive", () => dispatch({ type: "archive", id, archived: false }))
             : item(<Archive />, "Archive", () => dispatch({ type: "archive", id, archived: true }))}
@@ -182,6 +182,12 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
   const [error, setError] = React.useState<string | null>(null);
   const [type, setType] = React.useState<AccountType>("evaluation");
   const [firmChoice, setFirmChoice] = React.useState<string>(FIRM_OPTIONS[0] ?? "");
+  const [hardDaily, setHardDaily] = React.useState<boolean>(Boolean(FIRM_NOTES[FIRM_OPTIONS[0] ?? ""]?.dailyLossHardBreach));
+  const firmNote = FIRM_NOTES[firmChoice];
+  const chooseFirm = (f: string) => {
+    setFirmChoice(f);
+    setHardDaily(Boolean(FIRM_NOTES[f]?.dailyLossHardBreach));
+  };
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -202,6 +208,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
     if (size === null || size <= 0) return setError("Enter an account size greater than zero.");
     if (maxDd === null || maxDd <= 0) return setError("Enter a maximum drawdown greater than zero.");
     if (text("dailyLoss") && (daily === null || daily <= 0)) return setError("Daily loss limit must be greater than zero, or left blank.");
+    if (hardDaily && daily === null) return setError("Enter the daily loss limit, since hitting it is a hard breach for this account.");
     if (text("trailingStopsAt") && stopsAt === null) return setError("The trailing stop level must be a dollar amount.");
     if (!Number.isInteger(count) || count < 1 || count > 50) return setError("Create between 1 and 50 accounts at a time.");
 
@@ -216,7 +223,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
       activationDate: type === "evaluation" ? null : today,
       accountSize: size,
       ledger: { startingBalance: size, days: [], payouts: [] },
-      drawdownRules: { method, maxDrawdown: maxDd, trailingStopsAt: stopsAt, dailyLossLimit: daily, basis: "balance", withdrawalResetsHighWater: false },
+      drawdownRules: { method, maxDrawdown: maxDd, trailingStopsAt: stopsAt, dailyLossLimit: daily, basis: "balance", withdrawalResetsHighWater: false, dailyLossHardBreach: hardDaily && daily !== null },
       payoutRules: type !== "evaluation" && f.get("illustrativePayout") ? ILLUSTRATIVE_PAYOUT : null,
       profitTarget: type === "evaluation" ? target : null,
       minTradingDaysToPass: type === "evaluation" && text("minDays") ? Number(text("minDays")) : null,
@@ -235,7 +242,7 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Prop firm">
-            <Select name="firm" value={firmChoice} onChange={(e) => setFirmChoice(e.target.value)}>
+            <Select name="firm" value={firmChoice} onChange={(e) => chooseFirm(e.target.value)}>
               {FIRM_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
               <option value={OTHER_FIRM}>Other…</option>
             </Select>
@@ -267,7 +274,17 @@ function AddAccountsForm({ onDone }: { onDone: () => void }) {
           <Field label="Maximum drawdown ($)"><Input name="maxDrawdown" inputMode="decimal" defaultValue="2500" /></Field>
           <Field label="Trailing stops at ($)" hint="Leave blank if it never stops"><Input name="trailingStopsAt" inputMode="decimal" placeholder="e.g. 50100" /></Field>
           <Field label="Daily loss limit ($)" hint="Leave blank if none"><Input name="dailyLoss" inputMode="decimal" /></Field>
+          <label className="flex items-start gap-2 text-sm text-muted sm:col-span-2">
+            <input type="checkbox" checked={hardDaily} onChange={(e) => setHardDaily(e.target.checked)} className="mt-0.5 size-4 accent-[#34D399]" />
+            Hitting the daily loss limit is a hard breach (the account fails, not just locks for the day)
+          </label>
         </fieldset>
+        {firmNote ? (
+          <div className="rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+            <span className="font-medium">{firmChoice}:</span> {firmNote.text}
+            <div className="mt-0.5 text-warn/80">{firmNote.source}</div>
+          </div>
+        ) : null}
         {type === "evaluation" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Profit target ($)"><Input name="profitTarget" inputMode="decimal" defaultValue="3000" /></Field>

@@ -93,6 +93,7 @@ export default function RiskPage() {
                   <td className="px-3 py-3"><DrawdownCell dd={dd} /></td>
                   <td className="num px-3 py-3 text-right">
                     {dd.daily ? <span className={cn(dd.daily.status !== "healthy" && "text-warn", dd.daily.remaining <= 0 && "text-loss")}>{formatCents(dd.daily.remaining)}</span> : <span className="text-subtle">No limit</span>}
+                    {dd.daily && d.account.drawdownRules.dailyLossHardBreach ? <div className="text-[11px] font-medium text-loss">Hard breach</div> : null}
                   </td>
                   <td className="px-3 py-3"><RiskBadge status={dd.overallStatus} /></td>
                 </tr>

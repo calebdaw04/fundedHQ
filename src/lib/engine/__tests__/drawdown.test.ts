@@ -157,6 +157,36 @@ describe("daily loss limit", () => {
   });
 });
 
+describe("hard daily loss breach", () => {
+  const soft = { ...STATIC_2500, dailyLossLimit: 100_000 };
+  const hard = { ...soft, dailyLossHardBreach: true };
+  const history = ledger({ pnls: [50_000, -100_000, 60_000] });
+
+  it("does not breach when the daily limit is soft", () => {
+    const r = computeDrawdown(history, soft, { today });
+    expect(r.dailyLossBreachDate).toBeNull();
+    expect(r.overallStatus).toBe("healthy");
+  });
+
+  it("breaches on the first day the loss reaches the limit", () => {
+    const r = computeDrawdown(history, hard, { today });
+    expect(r.dailyLossBreachDate).toBe("2026-11-03");
+    expect(r.overallStatus).toBe("potential_breach");
+    expect(r.status).toBe("healthy");
+  });
+
+  it("does not breach on a loss just under the limit", () => {
+    const r = computeDrawdown(ledger({ pnls: [-99_999] }), hard, { today });
+    expect(r.dailyLossBreachDate).toBeNull();
+    expect(r.notes.some((n) => n.includes("hard breach"))).toBe(true);
+  });
+
+  it("ignores the hard-breach flag when there is no daily limit", () => {
+    const r = computeDrawdown(ledger({ pnls: [-200_000] }), { ...STATIC_2500, dailyLossHardBreach: true }, { today });
+    expect(r.dailyLossBreachDate).toBeNull();
+  });
+});
+
 describe("invalid and conflicting data", () => {
   it("rejects duplicate day records", () => {
     const l = ledger({ days: [{ date: "2026-11-02", netPnl: 1 }, { date: "2026-11-02", netPnl: 2 }] });

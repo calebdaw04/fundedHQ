@@ -70,11 +70,13 @@ export interface DerivedAccount {
   /**
    * Breached accounts are no longer applicable and are left out of the dashboard.
    * "threshold": the recorded balance reached the max drawdown floor.
-   * "manual": the trader marked it breached. Daily-loss hits don't count, since
-   * many firms only lock the account for the rest of the day.
+   * "daily_loss": the daily loss limit was reached and the account's rules make
+   * that a hard breach (e.g. Alpha Funded). Otherwise daily-loss hits don't count,
+   * since many firms only lock the account for the rest of the day.
+   * "manual": the trader marked it breached.
    */
   breached: boolean;
-  breachReason: "threshold" | "manual" | null;
+  breachReason: "threshold" | "daily_loss" | "manual" | null;
   /** P&L on the account relative to its starting balance (notional, not cash). */
   accountPnl: Cents;
   todayPnl: Cents;
@@ -99,7 +101,7 @@ export function deriveAccount(account: Account, today: IsoDate): DerivedAccount 
   }, 0);
 
   const hitThreshold = drawdown.remainingCushion <= 0;
-  const breachReason = hitThreshold ? "threshold" : account.failed ? "manual" : null;
+  const breachReason = hitThreshold ? "threshold" : drawdown.dailyLossBreachDate ? "daily_loss" : account.failed ? "manual" : null;
   const breached = breachReason !== null;
 
   let status: DisplayStatus;

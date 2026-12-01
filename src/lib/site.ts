@@ -44,6 +44,23 @@ export const FIRM_OPTIONS: string[] = [
   "Tradeify",
 ];
 
+export interface FirmNote {
+  text: string;
+  /** Where the rule came from. User-supplied notes still need checking against official rules. */
+  source: string;
+  /** Pre-select "daily loss limit is a hard breach" for new accounts at this firm. */
+  dailyLossHardBreach?: boolean;
+}
+
+/** Firm-specific notes shown when adding or reviewing accounts. */
+export const FIRM_NOTES: Record<string, FirmNote> = {
+  "Alpha Funded": {
+    text: "Hitting the daily loss limit is a hard breach: the account fails, not just locks for the day.",
+    source: "Noted by the FundedHQ owner. Confirm against Alpha Funded’s current official rules.",
+    dailyLossHardBreach: true,
+  },
+};
+
 export interface Plan {
   id: "free" | "pro" | "elite";
   name: string;

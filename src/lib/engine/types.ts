@@ -24,6 +24,11 @@ export interface DrawdownRuleSet {
   basis: ThresholdBasis;
   /** Some firms trail from the new, lower balance after a withdrawal. */
   withdrawalResetsHighWater: boolean;
+  /**
+   * True when reaching the daily loss limit fails the account outright (a "hard"
+   * breach). False when it only stops trading for the rest of the day.
+   */
+  dailyLossHardBreach: boolean;
 }
 
 export interface WarningLevels {
