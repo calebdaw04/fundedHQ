@@ -2,7 +2,7 @@
   "name": "fundedhq",
   "version": "0.1.0",
   "private": true,
-  "description": "FundedHQ \u2014 prop firm account management for futures day traders.",
+  "description": "FundedHQ — prop firm account management for futures day traders.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -47,5 +47,8 @@
   },
   "engines": {
     "node": ">=20.9.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
