@@ -173,6 +173,7 @@ export function RuleEditor({ templates, firms }: { templates: RuleTemplate[]; fi
       {editing ? (
         <VersionForm
           key={editing.id ?? "new"}
+          serverError={message && !message.ok ? message.text : null}
           firms={firms}
           initial={editing.form}
           isNew={editing.id === null}
@@ -262,7 +263,7 @@ function TriField({ label, value, onChange }: { label: string; value: Tri; onCha
   );
 }
 
-function VersionForm({ firms, initial, isNew, busy, onCancel, onSave }: { firms: Firm[]; initial: Form; isNew: boolean; busy: boolean; onCancel: () => void; onSave: (input: RuleVersionInput, form: Form) => void }) {
+function VersionForm({ firms, initial, isNew, busy, serverError, onCancel, onSave }: { firms: Firm[]; initial: Form; isNew: boolean; busy: boolean; serverError: string | null; onCancel: () => void; onSave: (input: RuleVersionInput, form: Form) => void }) {
   const [f, setF] = React.useState<Form>(initial);
   const [error, setError] = React.useState<string | null>(null);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -274,6 +275,10 @@ function VersionForm({ firms, initial, isNew, busy, onCancel, onSave }: { firms:
     if (typeof input === "string") return setError(input);
     if (!input.firmId) return setError("Choose a firm.");
     if (!input.planName) return setError("Enter the plan name.");
+    if (input.verification === "verified" && (!input.sourceUrl || !input.lastVerifiedOn)) {
+      return setError("To mark it verified, add the official source page and the date you checked it (Source section, just above).");
+    }
+    if (input.sourceUrl && !/^https:\/\/[^\s]+\.[^\s]+/.test(input.sourceUrl)) return setError("The source page must be an https:// link to the firm’s own site.");
     setError(null);
     onSave(input, f);
   }
@@ -376,7 +381,7 @@ function VersionForm({ firms, initial, isNew, busy, onCancel, onSave }: { firms:
             </Field>
           </fieldset>
 
-          {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
+          {error ?? serverError ? <p role="alert" className="text-sm text-loss">{error ?? serverError}</p> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={onCancel}>Close</Button>
             <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save draft"}</Button>
