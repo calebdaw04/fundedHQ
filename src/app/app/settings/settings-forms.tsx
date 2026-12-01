@@ -31,7 +31,10 @@ export function SettingsForms({ email, displayName, cautionPct, highRiskPct }: {
           <CardHeader><CardTitle>Export your data</CardTitle></CardHeader>
           <CardBody className="space-y-3 text-sm text-muted">
             <p>Download everything FundedHQ stores about you — accounts, daily P&amp;L, payouts and expenses — as a JSON file.</p>
-            <Button asChild variant="secondary"><a href="/app/settings/export">Download my data</a></Button>
+            {/* A plain GET form downloads the file; <Link> would try to navigate to it. */}
+            <form method="get" action="/app/settings/export">
+              <Button type="submit" variant="secondary">Download my data</Button>
+            </form>
           </CardBody>
         </Card>
         <Card className="border-loss/30">

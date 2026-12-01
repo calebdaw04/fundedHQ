@@ -9,7 +9,7 @@ import { TYPE_LABEL, type DerivedAccount } from "@/lib/demo/model";
 import { describeSplit, formatCents, parseMoneyToCents, priorPayouts, splitForPayout, splitScheduleOf } from "@/lib/engine";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Card, Field, Input, Select } from "@/components/ui/primitives";
+import { Card, Field, Input } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { AccountStatusBadge, AccountTypeBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { shortDate } from "@/lib/utils";
