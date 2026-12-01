@@ -11,7 +11,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | 1 | Project setup, design system, landing page, navigation, interactive demo | **Done** — built and checked locally by the owner |
 | 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests | **Engine and tests done** (pulled forward); rules admin UI pending |
-| 4 | Trading calendar, expenses, analytics, CSV imports | **Code done** (2026-12-01) — owner to run `npm run check` / `npm run build` |
+| 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
 | 5 | Stripe billing, entitlements, notifications | Not started |
 | 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
 
@@ -113,7 +113,8 @@ How this session was checked (no npm registry here):
 | Unit tests (all suites, including 27 new) | **Passed** through the Vitest stand-in (two older engine assertions use `expect.arrayContaining`, which the stand-in lacks; they pass in real Vitest) |
 | Type check against stand-in types; syntax check of all files | **Passed** |
 | Every demo screen rendered in headless Chrome, with scripted use of the calendar, adding/deleting an expense, and daily and trade-level imports (bad rows, skipping, re-import) | **Passed**, no runtime errors |
-| `npm run check`, `npm run build`, Playwright, an import against Supabase | **Not run here** — owner to run locally |
+| `npm run check` (lint, types, 160 Vitest tests) and `npm run build` | **Passed** on the owner’s Mac |
+| Playwright, an import against Supabase | **Not run yet** |
 
 Known limitations:
 - Trade entry/exit times are stored only when written unambiguously (e.g. `2026-11-02 14:31`); other layouts are left blank. Dates and P&L are unaffected.
