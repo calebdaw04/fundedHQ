@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { consistencyForFirm, type PublishedConsistency } from "@/lib/firm-consistency";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { useWorkspace } from "@/lib/workspace/context";
@@ -39,6 +40,7 @@ export function RulesView() {
   const templates = ruleTemplates.filter((t) => t.firmName === selected && t.status === "published");
   const groups = groupVersions(templates);
   const splits = FIRM_SPLITS.find((f) => f.firm === selected);
+  const consistency = consistencyForFirm(selected);
   const note = FIRM_NOTES[selected];
   const types = FIRM_ACCOUNT_TYPES[selected];
   const accounts = derived.filter((d) => d.account.firm === selected && !d.account.archived);
@@ -125,6 +127,32 @@ export function RulesView() {
             })
           )}
 
+          {consistency ? (
+            <Card>
+              <CardHeader><CardTitle>Consistency rules</CardTitle><span className="text-xs text-subtle">Checked {consistency.checkedOn}</span></CardHeader>
+              <div className="relative overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead className="border-b border-line text-left text-xs text-subtle">
+                    <tr><th className="px-4 py-2 font-medium">Plan</th><th className="px-3 py-2 font-medium">Evaluation</th><th className="px-3 py-2 font-medium">Funded</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {consistency.plans.map((p) => (
+                      <tr key={p.plan} className="align-top">
+                        <td className="px-4 py-2.5">
+                          <div className="font-medium">{p.plan}</div>
+                          {p.note ? <div className="mt-0.5 max-w-md text-[11px] text-subtle">{p.note}</div> : null}
+                          <a href={p.source.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-subtle underline">{p.source.label}</a>
+                        </td>
+                        <td className="px-3 py-2.5">{describeConsistency(p.evaluation)}</td>
+                        <td className="px-3 py-2.5">{describeConsistency(p.funded)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
+
           {splits ? (
             <Card>
               <CardHeader><CardTitle>Published profit splits</CardTitle><Badge tone={splits.source.kind === "official" ? "accent" : "warn"}>{splits.source.kind === "official" ? "Firm’s own page" : "Reported by a third party"}</Badge></CardHeader>
@@ -172,4 +200,13 @@ export function RulesView() {
       </div>
     </div>
   );
+}
+
+function describeConsistency(r: PublishedConsistency | null): string {
+  if (!r) return "Not published";
+  if (r.kind === "none") return "No rule";
+  const of = r.basis === "profit_target" ? "of the profit target" : "of total profit";
+  if (r.byPayout) return `${r.byPayout.map((t) => `${t.bps / 100}%`).join(" → ")} by payout, ${of}`;
+  if (r.options) return `${r.options.map((o) => `${o.bps / 100}%`).join(" or ")} (add-on) ${of}`;
+  return `${r.bps / 100}% ${of}`;
 }

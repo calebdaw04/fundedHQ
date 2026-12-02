@@ -9,7 +9,9 @@ test.describe("firm rules and templates (demo)", () => {
     await expect(page.getByText(/Invented for the demo/).first()).toBeVisible();
     await expect(page.getByText(/Earlier versions/)).toBeVisible();
     await page.getByRole("button", { name: "Alpha Funded" }).click();
-    await expect(page.getByText(/No rule templates have been published for Alpha Funded/)).toBeVisible();
+    await expect(page.getByText(/No rule templates have been published for Alpha Funded/)).toHaveCount(0);
+    await expect(page.getByText("Futures Flex 50K").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Consistency rules" }).or(page.getByText("Consistency rules"))).toBeVisible();
     await expect(page.getByText("Published profit splits")).toBeVisible();
   });
 

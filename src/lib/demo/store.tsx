@@ -7,11 +7,13 @@ import { createDemoAccounts, createDemoExpenses, newId } from "./data";
 import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense } from "./model";
 import type { ImportPayload } from "@/lib/import/types";
 import { createDemoTemplates } from "./rule-templates";
+import { PUBLISHED_TEMPLATES } from "@/lib/rules/published-templates.generated";
 import { ALL_ACCESS } from "@/lib/billing/plans";
 import { computeAlerts, typeEnabled } from "@/lib/notifications/rules";
 import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
 
-const DEMO_TEMPLATES = createDemoTemplates();
+// The fictional demo firm plus the real firms’ published templates (same as the app’s database).
+const DEMO_TEMPLATES = [...createDemoTemplates(), ...PUBLISHED_TEMPLATES];
 import { WorkspaceProvider, type Workspace, type WorkspaceActions } from "@/lib/workspace/context";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ActionResult } from "@/lib/validation/result";
