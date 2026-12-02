@@ -7,7 +7,7 @@ test.describe("consistency uses each firm's published rule (demo)", () => {
     await expect(page.getByText("50% of total profit").first()).toBeVisible();
     await page.getByRole("combobox", { name: "Account" }).selectOption({ label: "Tradeify 100K evaluation (Evaluation)" });
     await expect(page.getByText("Tradeify’s published rule")).toBeVisible();
-    await expect(page.getByText("40% of total profit").first()).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Evaluation consistency limit" })).toHaveValue("4000");
     await expect(page.getByText(/30%/)).toHaveCount(0);
     const limit = page.getByRole("combobox", { name: "Firm’s limit" });
     await limit.selectOption({ label: "50% (with the consistency add-on)" });
