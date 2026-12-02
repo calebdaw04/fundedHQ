@@ -12,6 +12,11 @@ test.describe("consistency uses each firm's published rule (demo)", () => {
     const limit = page.getByRole("combobox", { name: "Firm’s limit" });
     await limit.selectOption({ label: "50% (with the consistency add-on)" });
     await expect(page.getByText("50%", { exact: true }).first()).toBeVisible();
+    // The evaluation box in the firm's rule card offers the same choice and stays in step.
+    const evalBox = page.getByRole("combobox", { name: "Evaluation consistency limit" });
+    await expect(evalBox).toHaveValue("5000");
+    await evalBox.selectOption({ label: "40% (standard) of total profit" });
+    await expect(limit).toHaveValue("4000");
   });
 });
 

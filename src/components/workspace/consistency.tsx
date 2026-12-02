@@ -82,6 +82,15 @@ function ConsistencyPanel({
   const [customLimit, setCustomLimit] = React.useState(false);
   // Firms that sell a choice of limits (for now Tradeify Select: 40%, or 50% with the add-on).
   const limitOptions = !noRuleAtStage && publishedLimit?.options ? publishedLimit.options : null;
+  const pickLimit = (value: string) => {
+    if (value === "custom") {
+      setCustomLimit(true);
+      setThreshold("");
+    } else {
+      setCustomLimit(false);
+      setThreshold(String(Number(value) / 100));
+    }
+  };
   const [period, setPeriod] = React.useState<ConsistencyRuleSet["period"] | "">("");
   const [minDay, setMinDay] = React.useState("");
   const [hypo, setHypo] = React.useState("");
@@ -126,15 +135,7 @@ function ConsistencyPanel({
               <Select
                 aria-label="Firm’s limit"
                 value={customLimit ? "custom" : String(rule.maxLargestDayBps)}
-                onChange={(e) => {
-                  if (e.target.value === "custom") {
-                    setCustomLimit(true);
-                    setThreshold("");
-                  } else {
-                    setCustomLimit(false);
-                    setThreshold(String(Number(e.target.value) / 100));
-                  }
-                }}
+                onChange={(e) => pickLimit(e.target.value)}
               >
                 {limitOptions.map((o) => <option key={o.bps} value={String(o.bps)}>{o.label}</option>)}
                 <option value="custom">Another %…</option>
@@ -159,7 +160,7 @@ function ConsistencyPanel({
         </CardBody>
       </Card>
 
-      <FirmRuleCard firm={d.account.firm} firmRules={firmRules} firmPlan={firmPlan} stage={stage} published={published} payoutNumber={payoutNumber} savedRule={savedRule !== null} onChoose={choosePlan} />
+      <FirmRuleCard limitOptions={limitOptions} selectedLimit={customLimit ? "custom" : String(rule.maxLargestDayBps)} onPickLimit={pickLimit} firm={d.account.firm} firmRules={firmRules} firmPlan={firmPlan} stage={stage} published={published} payoutNumber={payoutNumber} savedRule={savedRule !== null} onChoose={choosePlan} />
 
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-5">
         <Kpi label="Largest profitable day" value={<span className="num">{formatCents(result.largestDay)}</span>} sub={result.largestDayDate ? shortDate(result.largestDayDate) : "—"} />
@@ -282,7 +283,13 @@ function FirmRuleCard({
   payoutNumber,
   savedRule,
   onChoose,
+  limitOptions,
+  selectedLimit,
+  onPickLimit,
 }: {
+  limitOptions: { bps: number; label: string }[] | null;
+  selectedLimit: string;
+  onPickLimit: (value: string) => void;
   firm: string;
   firmRules: FirmConsistency | null;
   firmPlan: FirmConsistencyPlan | null;
@@ -313,7 +320,16 @@ function FirmRuleCard({
             <dl className="grid gap-2 sm:grid-cols-2">
               <div className={cn("rounded-md border px-3 py-2", stage === "evaluation" ? "border-accent/40" : "border-line")}>
                 <dt className="text-[11px] text-subtle">Evaluation{stage === "evaluation" ? " (this account)" : ""}</dt>
-                <dd className="font-medium">{firmPlan.evaluation === null ? "No evaluation on this plan" : describeRule(firmPlan.evaluation)}</dd>
+                {stage === "evaluation" && limitOptions ? (
+                  <dd className="mt-1">
+                    <Select aria-label="Evaluation consistency limit" value={selectedLimit} onChange={(e) => onPickLimit(e.target.value)}>
+                      {limitOptions.map((o) => <option key={o.bps} value={String(o.bps)}>{o.label} of total profit</option>)}
+                      <option value="custom">Another %…</option>
+                    </Select>
+                  </dd>
+                ) : (
+                  <dd className="font-medium">{firmPlan.evaluation === null ? "No evaluation on this plan" : describeRule(firmPlan.evaluation)}</dd>
+                )}
               </div>
               <div className={cn("rounded-md border px-3 py-2", stage === "funded" ? "border-accent/40" : "border-line")}>
                 <dt className="text-[11px] text-subtle">Funded{stage === "funded" ? ` (this account, payout ${payoutNumber})` : ""}</dt>
