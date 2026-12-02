@@ -4,7 +4,7 @@
 
 FundedHQ is a prop firm account management platform for futures day traders: every evaluation and funded account in one place, with drawdown monitoring, payout eligibility estimates, consistency tracking and real trading-business profitability.
 
-> Status: Milestones 1–5 are built: landing page and demo; sign-in and saved accounts; the calculation engine, Firm Rules and rule templates; calendar, expenses, analytics and CSV import; plans, Stripe billing (test mode) and notifications. The admin dashboard and release prep (Milestone 6) are still to come. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
+> Status: All six milestones are built: landing page and demo; sign-in and saved accounts; the calculation engine, Firm Rules and rule templates; calendar, expenses, analytics and CSV import; plans, Stripe billing (test mode) and notifications; the admin dashboard, security review, automated checks on GitHub and a deployment checklist. Nothing is deployed publicly yet. See [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md).
 
 ## Tech stack
 
@@ -165,7 +165,7 @@ Email uses **Resend**: create an API key at resend.com and set `RESEND_API_KEY`.
 
 ## Deployment
 
-Vercel-compatible. Add the environment variables in the project settings and deploy from `main`. Do not enable live Stripe keys or connect real trading accounts without explicit sign-off.
+Vercel-compatible. Follow [DEPLOYMENT.md](./DEPLOYMENT.md) step by step; security notes and open items are in [SECURITY.md](./SECURITY.md). Every push runs the checks in `.github/workflows/ci.yml`. Admins get an **Admin** page (`/app/admin`) with users, plans, imports and the audit log. Do not enable live Stripe keys or connect real trading accounts without explicit sign-off.
 
 ## Principles
 

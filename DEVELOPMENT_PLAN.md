@@ -1,6 +1,6 @@
 # FundedHQ — Development plan
 
-_Last updated: 2026-12-01 (Milestone 4)_
+_Last updated: 2026-12-01 (Milestone 6)_
 
 FundedHQ is a prop firm account management platform for futures day traders. This plan tracks the six build milestones, what is done, how it was checked, and what is known to be incomplete.
 
@@ -13,7 +13,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Done** — engine, Firm Rules page, admin rule editor and templates; `npm run check` (171 tests) and `npm run build` pass locally (2026-12-01) |
 | 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
 | 5 | Stripe billing, entitlements, notifications | **Done** — `npm run check` (186 tests) and `npm run build` pass locally (2026-12-01); account-limit migration applied in Supabase; Stripe test mode and Resend still to be tried with real keys |
-| 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
+| 6 | Admin dashboard, security review, end-to-end tests, deployment prep | **Code done** — CI (lint, types, unit tests, build, database tests, Playwright desktop + mobile) on GitHub; awaiting a local `npm run check` / `npm run build` by the owner. Not deployed |
 
 ## How the first sessions were verified
 
@@ -150,10 +150,16 @@ Known limitations:
 - The schedule in `vercel.json` only runs once deployed to Vercel (Milestone 6); locally, alerts come from page loads.
 - One monthly price per paid plan; no annual prices, trials or coupons.
 
-## Milestone 6 — Admin, security, release prep
+## Milestone 6 — Admin, security, release prep ✅ (code, 2026-12-01)
 
-- Admin dashboard with server-enforced authorization: users, subscription metrics, account counts, rule management and verification history, errors, integration health, feedback.
-- Rate limiting, audit logging, error boundaries, accessibility pass, full Playwright suite, deployment checklist. No public deploy or live payments without explicit approval.
+- **Admin dashboard** (`/app/admin`, admins only — others get a 404; data loaded server-side with the service role in `src/lib/admin/data.server.ts`): service status (Stripe mode, email, cron secret), totals (users, onboarding, paying users by plan, accounts, imports, alerts), a searchable user list showing counts and statuses only, recent CSV imports, and the audit log with an action filter. Links to the rule editor. "Admin" appears in the sidebar for admins only.
+- **Security review** — see [SECURITY.md](./SECURITY.md). Fixed: added a Content Security Policy; sign-out rejects requests from other sites; audit log entity types are now derived from the action name; the cron secret is compared in constant time; signed-in pages redirect to sign-in instead of crashing when Supabase isn't configured; the error page no longer claims errors are recorded.
+- **Health check**: `/api/health` answers `ok` without revealing configuration.
+- **Continuous integration** (`.github/workflows/ci.yml`): lint, type check, unit tests, build and `npm audit` (report only); database tests against Postgres 16; Playwright on desktop and mobile (Pixel 7). New `e2e/milestone6.spec.ts` covers headers, health check, admin access, cross-site sign-out, redirect safety and the demo under the CSP.
+- **Found and fixed by the browser tests**: on phones, the submit button at the bottom of tall pop-up forms (add accounts, add expense) could sit behind the dark backdrop and not respond to taps. The backdrop is now the scroll area, so the whole form scrolls and every button can be reached.
+- **Deployment checklist**: [DEPLOYMENT.md](./DEPLOYMENT.md) — Vercel, a separate production Supabase project, environment variables, Stripe test mode, cron, smoke test and operations.
+
+Not done (listed in SECURITY.md): rate limiting, error monitoring (e.g. Sentry), re-entering the password before deleting an account, two-factor sign-in, custom email (SMTP) for sign-in emails, backups policy, key rotation, legal review and an outside penetration test. Feedback collection was not built. Nothing has been deployed publicly and Stripe is test mode only.
 
 ## Integrations (future)
 
