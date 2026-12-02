@@ -52,7 +52,7 @@ describe("published firm consistency rules", () => {
   it("converts to the engine's shape for funded accounts", () => {
     expect(publishedFundedConsistency("Apex Trader Funding", "50K")).toEqual({ maxLargestDayBps: 5_000, period: "since_last_payout", qualifyingDayMinimum: 0 });
     expect(publishedFundedConsistency("Lucid Trading", "LucidFlex 50K")).toBe("none");
-    expect(publishedFundedConsistency("Take Profit Trader", "PRO 25K")).toBeNull();
+    expect(publishedFundedConsistency("Take Profit Trader", "PRO 25K")).toBe("none");
     expect(publishedFundedConsistency("Unknown Firm", "50K")).toBeNull();
   });
 

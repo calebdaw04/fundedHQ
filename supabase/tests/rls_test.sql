@@ -102,7 +102,7 @@ select pg_temp.must_fail('B linking an expense to A''s account',
 select pg_temp.as_user(null);
 select pg_temp.must_fail('signed-out visitors reading accounts', $q$select count(*) from public.trading_accounts$q$);
 select pg_temp.must_fail('signed-out visitors reading expenses', $q$select count(*) from public.expenses$q$);
-select pg_temp.must_equal('signed-out visitors can read the firm list', (select count(*) from public.prop_firms), 9);
+select pg_temp.must_equal('signed-out visitors can read the firm list', (select count(*) from public.prop_firms), 17);
 select pg_temp.must_fail('signed-out visitors can''t add firms', $q$insert into public.prop_firms (name, slug) values ('Fake','fake')$q$);
 
 -- Notifications: only read_at can change ------------------------------------------
