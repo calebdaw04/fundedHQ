@@ -164,3 +164,10 @@ Not done (listed in SECURITY.md): rate limiting, error monitoring (e.g. Sentry),
 ## Integrations (future)
 
 Provider adapter interface (authentication, account discovery, balance, equity, trade history, daily P&L, sync status) with a mock provider and CSV import first. Live connections (Tradovate, NinjaTrader, Rithmic, ProjectX) only after official API access, user authorization and platform terms are confirmed. No scraping and no collection of brokerage passwords.
+
+## After Milestone 6 — owner feedback (2026-12-01)
+
+- "Eval" spelled out as "Evaluation" everywhere.
+- Risk Monitor: warning levels explained with a worked example, and the saved levels from Settings are now used.
+- Consistency Tracker: no more made-up 30% default. Each firm's published consistency rule for evaluations and funded accounts is in `src/lib/firm-consistency.ts` (Apex, Topstep, Tradeify, My Funded Futures, Take Profit Trader, Alpha Futures, FundedNext Futures, Lucid Trading, Alpha Funded), with a source link and the date it was checked. The tracker picks the plan from the account's plan name (or the trader chooses it), uses the limit for the current payout number where it changes per payout, and handles firms that measure against the profit target (Topstep, FundedNext). A rule saved on the account still wins.
+- To do: re-check `firm-consistency.ts` regularly (firms change rules often); add each firm's drawdown/target numbers as published rule templates.
