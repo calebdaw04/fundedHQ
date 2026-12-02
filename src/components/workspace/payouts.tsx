@@ -118,7 +118,7 @@ function FirmSplitTable() {
     <Card>
       <CardHeader>
         <CardTitle>Profit split by firm</CardTitle>
-        <span className="text-xs text-subtle">Your firms · checked {mine[0].checkedOn}</span>
+        <span className="text-xs text-subtle">Your firms · checked {mine[0]?.checkedOn}</span>
       </CardHeader>
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
