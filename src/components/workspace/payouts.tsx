@@ -115,7 +115,7 @@ function FirmSplitTable() {
         <CardTitle>Profit split by firm</CardTitle>
         <span className="text-xs text-subtle">Used as the default for new accounts · checked {FIRM_SPLITS[0]?.checkedOn}</span>
       </CardHeader>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="border-b border-line text-left text-xs text-subtle">
             <tr>

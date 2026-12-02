@@ -90,7 +90,7 @@ export function FirmsSection() {
           title="Track accounts from any firm today"
           body="Manual tracking works for any prop firm. Rule templates for the firms below are planned; each will show its official source and verification date, and stays marked unverified until checked."
         />
-        <div className="mt-10 overflow-x-auto rounded-lg border border-line">
+        <div className="mt-10 relative overflow-x-auto rounded-lg border border-line">
           <table className="w-full min-w-[560px] text-sm">
             <thead className="bg-bg-2 text-left text-xs text-subtle">
               <tr>

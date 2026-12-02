@@ -116,7 +116,7 @@ export function ExpensesView() {
               {list.length === 0 ? (
                 <CardBody><EmptyState title="No expenses in this range" body="Add evaluation and activation fees, resets, monthly account fees, subscriptions and other costs to see your real net profit." /></CardBody>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="text-[11px] text-subtle">
                       <tr className="border-b border-line">

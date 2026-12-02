@@ -143,7 +143,7 @@ export function AnalyticsView() {
                 <CardTitle>By account</CardTitle>
                 <Button variant="secondary" size="sm" onClick={exportDays}><Download /> Daily P&amp;L CSV</Button>
               </CardHeader>
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="text-[11px] text-subtle"><tr className="border-b border-line"><th scope="col" className="px-4 py-2 text-left font-medium">Account</th><th scope="col" className="px-2 py-2 text-right font-medium">Days</th><th scope="col" className="px-2 py-2 text-right font-medium">Win rate</th><th scope="col" className="px-2 py-2 text-right font-medium">Profit factor</th><th scope="col" className="px-4 py-2 text-right font-medium">P&amp;L</th></tr></thead>
                   <tbody className="divide-y divide-line">

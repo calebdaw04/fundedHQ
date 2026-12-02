@@ -81,7 +81,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <Button type="submit" size="sm" variant="secondary">Search</Button>
           </form>
         </CardHeader>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-[11px] text-subtle">
               <tr className="border-b border-line">

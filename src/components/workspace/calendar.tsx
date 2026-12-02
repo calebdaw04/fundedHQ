@@ -87,7 +87,7 @@ export function CalendarView() {
             <Kpi label="Trades" value={<span className="num">{data.month.trades ?? "—"}</span>} sub={data.month.trades === null ? "No trade counts recorded" : undefined} />
           </div>
 
-          <Card className="overflow-x-auto">
+          <Card className="relative overflow-x-auto">
             <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
               <caption className="sr-only">Daily P&amp;L for {monthLabel(current)}</caption>
               <thead>

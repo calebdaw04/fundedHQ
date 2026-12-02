@@ -65,7 +65,7 @@ export function RiskView() {
       </Card>
 
       {!ready ? <div className="h-72 animate-pulse rounded-lg bg-card" /> : (
-        <Card className="overflow-x-auto">
+        <Card className="relative overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="border-b border-line text-left text-xs text-subtle">
               <tr>

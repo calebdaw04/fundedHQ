@@ -97,7 +97,7 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
       ) : rows.length === 0 ? (
         <EmptyState title="No accounts" body={mode === "demo" ? "Add a simulated account to see drawdown and payout calculations." : "Add your first account to start tracking drawdown, payouts and consistency."} action={<Button onClick={() => setModal({ kind: "add" })}><Plus /> Add accounts</Button>} />
       ) : (
-        <Card className="overflow-x-auto">
+        <Card className="relative overflow-x-auto">
           <table className="w-full min-w-[960px] text-sm">
             <thead className="border-b border-line text-left text-xs text-subtle">
               <tr>
