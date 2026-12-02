@@ -13,7 +13,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Done** — engine, Firm Rules page, admin rule editor and templates; `npm run check` (171 tests) and `npm run build` pass locally (2026-12-01) |
 | 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
 | 5 | Stripe billing, entitlements, notifications | **Done** — `npm run check` (186 tests) and `npm run build` pass locally (2026-12-01); account-limit migration applied in Supabase; Stripe test mode and Resend still to be tried with real keys |
-| 6 | Admin dashboard, security review, end-to-end tests, deployment prep | **Code done** — CI (lint, types, unit tests, build, database tests, Playwright desktop + mobile) on GitHub; awaiting a local `npm run check` / `npm run build` by the owner. Not deployed |
+| 6 | Admin dashboard, security review, end-to-end tests, deployment prep | **Done** — `npm run check` (187 tests) and `npm run build` pass locally (2026-12-01); CI green (lint, types, unit, build, database, 82 browser tests on desktop and mobile). Not deployed |
 
 ## How the first sessions were verified
 
@@ -150,7 +150,7 @@ Known limitations:
 - The schedule in `vercel.json` only runs once deployed to Vercel (Milestone 6); locally, alerts come from page loads.
 - One monthly price per paid plan; no annual prices, trials or coupons.
 
-## Milestone 6 — Admin, security, release prep ✅ (code, 2026-12-01)
+## Milestone 6 — Admin, security, release prep ✅ (2026-12-01; checked and built locally by the owner)
 
 - **Admin dashboard** (`/app/admin`, admins only — others get a 404; data loaded server-side with the service role in `src/lib/admin/data.server.ts`): service status (Stripe mode, email, cron secret), totals (users, onboarding, paying users by plan, accounts, imports, alerts), a searchable user list showing counts and statuses only, recent CSV imports, and the audit log with an action filter. Links to the rule editor. "Admin" appears in the sidebar for admins only.
 - **Security review** — see [SECURITY.md](./SECURITY.md). Fixed: added a Content Security Policy; sign-out rejects requests from other sites; audit log entity types are now derived from the action name; the cron secret is compared in constant time; signed-in pages redirect to sign-in instead of crashing when Supabase isn't configured; the error page no longer claims errors are recorded.
