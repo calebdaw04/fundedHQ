@@ -93,9 +93,9 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
       {
         plan: "Select",
         match: ["select"],
-        evaluation: { kind: "limit", bps: 4_000, basis: "period_profit", options: [{ bps: 4_000, label: "40% (standard)" }, { bps: 5_000, label: "50% (with the consistency add-on)" }] },
+        evaluation: { kind: "limit", bps: 4_000, basis: "period_profit", options: [{ bps: 3_000, label: "30%" }, { bps: 4_000, label: "40% (standard)" }, { bps: 5_000, label: "50%" }] },
         funded: none,
-        note: "40% during the Select evaluation only (50% with the paid add-on; 3 trading days minimum). Select Flex and Select Daily funded accounts have no consistency rule.",
+        note: "Select evaluation: choose 30%, 40% (standard) or 50% consistency at purchase; it's checked when you reach the profit target (e.g. 100K: $6,000 target, so a best day of up to $2,400 at 40%). 100K: $6,000 target, $3,000 trailing max drawdown (EOD), no daily loss limit, no activation fee, $169 reset, 8 minis / 80 micros. Select Flex and Select Daily funded accounts have no consistency rule.",
         source: { label: "Tradeify help center: Select evaluation accounts", url: "https://intercom.help/tradeify/en/articles/12853921-select-evaluation-accounts" },
       },
       {
@@ -366,6 +366,8 @@ export function publishedFundedConsistency(
 export interface ConsistencyChoice {
   id: string;
   label: string;
+  /** The firm's standard choice, picked by default. */
+  isDefault?: boolean;
   value: { maxLargestDayBps: number; period: "since_last_payout" | "all_time"; qualifyingDayMinimum: number; basis?: ConsistencyBasis } | "none";
 }
 
@@ -383,6 +385,7 @@ export function consistencyChoices(plan: FirmConsistencyPlan, stage: Consistency
   const opts = rule.options ?? [{ bps: rule.bps, label: `${rule.bps / 100}%` }];
   return opts.map((o) => ({
     id: `limit-${o.bps}`,
+    isDefault: o.bps === rule.bps,
     label: `${o.label} ${of}`.replace(/\s+/g, " "),
     value: { maxLargestDayBps: o.bps, period, qualifyingDayMinimum: 0, ...(rule.basis === "profit_target" ? { basis: "profit_target" as const } : {}) },
   }));

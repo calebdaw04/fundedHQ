@@ -122,3 +122,21 @@ export function hypotheticalConsistency(
   const withoutSameDate = periodDays.filter((d) => d.date !== hypothetical.date);
   return computeConsistency([...withoutSameDate, { date: hypothetical.date, netPnl: hypothetical.netPnl }], rules);
 }
+
+/**
+ * An evaluation's consistency, checked when the profit target is reached: the best day
+ * may be at most limit × target (e.g. 40% of $6,000 = $2,400). A bigger best day raises
+ * the profit you need to pass to best day ÷ limit.
+ */
+export function evaluationConsistency(largestDay: Cents, netProfit: Cents, target: Cents, limitBps: number) {
+  const best = Math.max(0, largestDay);
+  const maxBestDay = Math.floor((target * limitBps) / 10_000);
+  const effectiveTarget = Math.max(target, Math.ceil((best * 10_000) / limitBps));
+  return {
+    percentageBps: Math.round((best * 10_000) / target),
+    maxBestDay,
+    within: best <= maxBestDay,
+    effectiveTarget,
+    neededToPass: Math.max(0, effectiveTarget - netProfit),
+  };
+}

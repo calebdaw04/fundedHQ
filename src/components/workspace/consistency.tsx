@@ -7,6 +7,7 @@ import {
   computeConsistency,
   addDays,
   consistencyPeriodDays,
+  evaluationConsistency,
   formatBps,
   formatCents,
   hypotheticalConsistency,
@@ -102,7 +103,6 @@ function ConsistencyPanel({
   const limitKnown = baseRule !== null || typed;
   const limitSource = typed ? "Entered above" : savedRule ? "Saved on the account" : firmPlan && firmRules ? `${firmRules.firm} ${firmPlan.plan}, checked ${shortDate(firmRules.checkedOn)}` : "";
   // Topstep and FundedNext measure evaluations against the profit target instead of total profit.
-  const targetBased = !typed && (savedRule ? savedRule.basis === "profit_target" : publishedLimit?.basis === "profit_target");
   const minCents = minDay ? parseMoneyToCents(minDay) : defaults.qualifyingDayMinimum;
   const ruleError =
     !Number.isInteger(thresholdBps) || thresholdBps <= 0 || thresholdBps > 10_000 ? "Threshold must be between 0.01% and 100%."
@@ -119,7 +119,11 @@ function ConsistencyPanel({
   const hypoResult = hypoCents !== null ? hypotheticalConsistency(days, rule, { date: hypoDate, netPnl: hypoCents }) : null;
   const maxAbs = Math.max(1, ...result.days.map((x) => Math.abs(x.netPnl)));
   const target = d.account.profitTarget;
-  const targetCheck = targetBased && target && target > 0 ? profitTargetConsistency(result.largestDay, target, rule.maxLargestDayBps) : null;
+  // Evaluations: consistency is checked when you reach the profit target, so the best day
+  // is measured against the target (or your profit, once it's above the target).
+  const evalView = stage === "evaluation" && limitKnown && target !== null && target > 0;
+  const targetCheck = evalView ? evaluationConsistency(result.largestDay, result.netProfit, target!, rule.maxLargestDayBps) : null;
+  const hypoCheck = evalView && hypoResult ? evaluationConsistency(hypoResult.largestDay, hypoResult.netProfit, target!, rule.maxLargestDayBps) : null;
 
   return (
     <div className="space-y-6">
@@ -170,21 +174,22 @@ function ConsistencyPanel({
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-5">
         <Kpi label="Largest profitable day" value={<span className="num">{formatCents(result.largestDay)}</span>} sub={result.largestDayDate ? shortDate(result.largestDayDate) : "—"} />
         <Kpi label="Net profit in period" value={<span className={cn("num", result.netProfit < 0 && "text-loss")}>{formatCents(result.netProfit)}</span>} sub={periodStart ? `Since ${shortDate(periodStart)}` : "No days yet"} />
-        <Kpi label="Current consistency" value={<span className="num">{result.percentageBps === null ? "n/a" : formatBps(result.percentageBps)}</span>} sub={targetCheck ? <Badge tone={targetCheck.within ? "accent" : "warn"}>{targetCheck.within ? "Within the limit" : "Over the limit"}</Badge> : limitKnown ? <Badge tone={result.status === "within" ? "accent" : result.status === "exceeds" ? "warn" : "neutral"}>{STATUS_TEXT[result.status]}</Badge> : <Badge tone={noRuleAtStage ? "accent" : "neutral"}>{noRuleAtStage ? "No rule at this stage" : "Limit not known"}</Badge>} />
-        <Kpi label="Firm’s limit" value={<span className="num">{limitKnown ? formatBps(rule.maxLargestDayBps, 0) : noRuleAtStage ? "None" : "Not set"}</span>} sub={limitKnown ? (targetBased ? "Of the profit target" : limitSource) : noRuleAtStage ? "Nothing to meet" : "Pick your plan below or type it"} />
+        <Kpi label={targetCheck ? "Best day vs target" : "Current consistency"} value={<span className="num">{targetCheck ? formatBps(targetCheck.percentageBps) : result.percentageBps === null ? "n/a" : formatBps(result.percentageBps)}</span>} sub={targetCheck ? <Badge tone={targetCheck.within ? "accent" : "warn"}>{targetCheck.within ? "Within the limit" : "Over: target raised"}</Badge> : limitKnown ? <Badge tone={result.status === "within" ? "accent" : result.status === "exceeds" ? "warn" : "neutral"}>{STATUS_TEXT[result.status]}</Badge> : <Badge tone={noRuleAtStage ? "accent" : "neutral"}>{noRuleAtStage ? "No rule at this stage" : "Limit not known"}</Badge>} />
+        <Kpi label="Firm’s limit" value={<span className="num">{limitKnown ? formatBps(rule.maxLargestDayBps, 0) : noRuleAtStage ? "None" : "Not set"}</span>} sub={limitKnown ? (targetCheck ? `Best day can be up to ${formatCents(targetCheck.maxBestDay)} at the ${formatCents(target!)} target` : limitSource) : noRuleAtStage ? "Nothing to meet" : "Pick your plan below or type it"} />
         {targetCheck ? (
-          <Kpi label="Profit target with this rule" value={<span className="num">{formatCents(targetCheck.effectiveTarget)}</span>} sub={targetCheck.within ? "Unchanged" : `Raised from ${formatCents(target!)} by your best day`} />
+          <Kpi label="Profit still needed to pass" value={<span className="num">{formatCents(targetCheck.neededToPass)}</span>} sub={targetCheck.within ? `To reach the ${formatCents(target!)} target` : `Target raised to ${formatCents(targetCheck.effectiveTarget)} by your best day`} />
         ) : (
           <Kpi label="Additional net profit needed" value={<span className="num">{limitKnown ? formatCents(result.additionalProfitNeeded) : "—"}</span>} sub={limitKnown ? "If the largest day stays the same" : noRuleAtStage ? "No rule to meet" : "Needs the firm’s limit"} />
         )}
       </div>
       {targetCheck ? (
         <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">
-          {firmRules?.firm} measures this against the profit target: your best day ({formatCents(result.largestDay)}) is {formatBps(targetCheck.percentageBps)} of the {formatCents(target!)} target, and the limit is {formatBps(rule.maxLargestDayBps, 0)}.
-          {targetCheck.within ? " You’re within it." : ` Going over doesn’t fail the account; the target rises to ${formatCents(targetCheck.effectiveTarget)}.`}
+          Consistency is checked when you reach the profit target. With a {formatCents(target!)} target and a {formatBps(rule.maxLargestDayBps, 0)} limit, your best day can be up to {formatCents(targetCheck.maxBestDay)}.
+          Your best day so far is {formatCents(result.largestDay)} ({formatBps(targetCheck.percentageBps)} of the target).
+          {targetCheck.within ? " You’re within it." : ` That’s over, so you’d need ${formatCents(targetCheck.effectiveTarget)} total profit (best day ÷ ${formatBps(rule.maxLargestDayBps, 0)}) before it counts as passed.`}
         </p>
-      ) : targetBased && !target ? (
-        <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">This firm measures evaluation consistency against the profit target. Add the profit target to the account to see where you stand.</p>
+      ) : stage === "evaluation" && limitKnown && !target ? (
+        <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">Add the profit target to this account to see the largest day you can have and how much profit you still need to pass.</p>
       ) : null}
       {!limitKnown && !noRuleAtStage ? (
         <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">
@@ -192,7 +197,7 @@ function ConsistencyPanel({
           Edit the account’s payout rules, apply your firm’s rule template, or type the % above from your firm’s rules page.
         </p>
       ) : null}
-      {limitKnown && result.status === "no_net_profit" ? (
+      {!targetCheck && limitKnown && result.status === "no_net_profit" ? (
         <p className="text-sm text-muted">Net profit for the period is zero or negative, so a percentage can’t be calculated. The figure above is how much net profit would be needed for the largest day to sit within the threshold.</p>
       ) : null}
 
@@ -226,13 +231,13 @@ function ConsistencyPanel({
             {hypoResult ? (
               <div className="space-y-3" aria-live="polite">
                 <dl className="grid grid-cols-2 gap-3 text-sm">
-                  <div><dt className="text-[11px] text-subtle">Consistency would be</dt><dd className="num font-medium">{hypoResult.percentageBps === null ? "n/a" : formatBps(hypoResult.percentageBps)}</dd></div>
+                  <div><dt className="text-[11px] text-subtle">{hypoCheck ? "Best day vs target" : "Consistency would be"}</dt><dd className="num font-medium">{hypoCheck ? formatBps(hypoCheck.percentageBps) : hypoResult.percentageBps === null ? "n/a" : formatBps(hypoResult.percentageBps)}</dd></div>
                   <div><dt className="text-[11px] text-subtle">Firm’s limit</dt><dd className="num font-medium">{limitKnown ? formatBps(hypoResult.thresholdBps, 0) : "Not set"}</dd></div>
                   <div><dt className="text-[11px] text-subtle">Net profit</dt><dd className="num font-medium">{formatCents(hypoResult.netProfit)}</dd></div>
                   <div><dt className="text-[11px] text-subtle">Largest day</dt><dd className="num font-medium">{formatCents(hypoResult.largestDay)}</dd></div>
                 </dl>
-                <p className={cn("rounded-md border px-3 py-2 text-sm", !limitKnown ? "border-line text-muted" : hypoResult.status === "within" ? "border-accent/30 bg-accent/10 text-fg" : hypoResult.status === "exceeds" ? "border-warn/30 bg-warn/10 text-fg" : "border-line text-muted")}>
-                  {limitKnown && targetBased && target ? (() => { const t = profitTargetConsistency(hypoResult.largestDay, target, rule.maxLargestDayBps); return <><span className="font-medium">{t.within ? "Within the limit." : "Over the limit."}</span>{" "}Your best day ({formatCents(hypoResult.largestDay)}) would be {formatBps(t.percentageBps)} of the {formatCents(target)} profit target.{t.within ? "" : ` The target would rise to ${formatCents(t.effectiveTarget)}.`}</>; })() : limitKnown ? <><span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}</> : noRuleAtStage ? "This account has no consistency rule at this stage, so any day is fine as far as consistency goes." : "The firm’s limit isn’t known for this account. Pick your plan above or type the % to check."}
+                <p className={cn("rounded-md border px-3 py-2 text-sm", !limitKnown ? "border-line text-muted" : hypoCheck ? (hypoCheck.within ? "border-accent/30 bg-accent/10 text-fg" : "border-warn/30 bg-warn/10 text-fg") : hypoResult.status === "within" ? "border-accent/30 bg-accent/10 text-fg" : hypoResult.status === "exceeds" ? "border-warn/30 bg-warn/10 text-fg" : "border-line text-muted")}>
+                  {hypoCheck ? <><span className="font-medium">{hypoCheck.within ? "Within the limit." : "Over the limit."}</span>{" "}Your best day would be {formatCents(hypoResult.largestDay)}, {formatBps(hypoCheck.percentageBps)} of the {formatCents(target!)} target (up to {formatCents(hypoCheck.maxBestDay)} is allowed).{hypoCheck.within ? ` You’d still need ${formatCents(hypoCheck.neededToPass)} to pass.` : ` You’d need ${formatCents(hypoCheck.effectiveTarget)} total profit to pass, so ${formatCents(hypoCheck.neededToPass)} more.`}</> : limitKnown ? <><span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}</> : noRuleAtStage ? "This account has no consistency rule at this stage, so any day is fine as far as consistency goes." : "The firm’s limit isn’t known for this account. Pick your plan above or type the % to check."}
                 </p>
               </div>
             ) : (
@@ -260,13 +265,6 @@ function hypoExplanation(r: ConsistencyResult): string {
   }
 }
 
-/** Best day measured against the evaluation's profit target (Topstep, FundedNext). */
-function profitTargetConsistency(largestDay: number, target: number, limitBps: number) {
-  const percentageBps = Math.round((Math.max(0, largestDay) * 10_000) / target);
-  const within = largestDay * 10_000 <= limitBps * target;
-  const effectiveTarget = within ? target : Math.ceil((largestDay * 10_000) / limitBps);
-  return { percentageBps, within, effectiveTarget };
-}
 
 function describeRule(r: PublishedConsistency | null): string {
   if (!r) return "Not published";

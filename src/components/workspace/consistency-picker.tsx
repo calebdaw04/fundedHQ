@@ -37,6 +37,7 @@ export function ConsistencyPicker({
   const [planChoice, setPlanChoice] = React.useState("");
   const firmPlan = firmRules ? (firmRules.plans.find((p) => p.plan === planChoice) ?? guessConsistencyPlan(firmRules, planName)) : null;
   const choices = firmPlan ? consistencyChoices(firmPlan, stage) : null;
+  const defaultId = (choices?.find((c) => c.isDefault) ?? choices?.[0])?.id ?? UNKNOWN;
 
   const initialChoice = (): { id: string; pct: string } => {
     if (initial === "none") return { id: NONE, pct: "" };
@@ -45,7 +46,7 @@ export function ConsistencyPicker({
       return match ? { id: match.id, pct: "" } : { id: CUSTOM, pct: String(initial.maxLargestDayBps / 100) };
     }
     if (initial === null) return { id: UNKNOWN, pct: "" };
-    return { id: choices?.[0]?.id ?? UNKNOWN, pct: "" };
+    return { id: defaultId, pct: "" };
   };
   const [state, setState] = React.useState(initialChoice);
 
@@ -54,7 +55,7 @@ export function ConsistencyPicker({
   const [lastSlot, setLastSlot] = React.useState(slot);
   if (slot !== lastSlot) {
     setLastSlot(slot);
-    setState({ id: choices?.[0]?.id ?? UNKNOWN, pct: "" });
+    setState({ id: defaultId, pct: "" });
   }
 
   const pctBps = Math.round(Number(state.pct) * 100);

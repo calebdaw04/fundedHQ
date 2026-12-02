@@ -45,11 +45,11 @@ describe("published firm consistency rules", () => {
     expect(publishedFundedConsistency("Unknown Firm", "50K")).toBeNull();
   });
 
-  it("offers Tradeify Select's 40% and 50% add-on as choices", () => {
+  it("offers Tradeify Select's 30%, 40% and 50% choices, 40% by default", () => {
     const select = guessConsistencyPlan(consistencyForFirm("Tradeify")!, "Select 50K")!;
     const choices = consistencyChoices(select, "evaluation")!;
-    expect(choices.map((c) => (c.value === "none" ? "none" : c.value.maxLargestDayBps))).toEqual([4_000, 5_000]);
-    expect(choices[1]!.label).toMatch(/add-on/);
+    expect(choices.map((c) => (c.value === "none" ? "none" : c.value.maxLargestDayBps))).toEqual([3_000, 4_000, 5_000]);
+    expect(choices.find((c) => c.isDefault)!.id).toBe("limit-4000");
     expect(consistencyChoices(select, "funded")).toEqual([{ id: "none", label: "No consistency rule", value: "none" }]);
     const flex = guessConsistencyPlan(consistencyForFirm("Lucid Trading")!, "LucidFlex 50K")!;
     expect(consistencyChoices(flex, "evaluation")!.length).toBe(1);
@@ -75,5 +75,16 @@ describe("published firm consistency rules", () => {
     expect(parseEvaluationConsistency("none")).toBe("none");
     expect(parseEvaluationConsistency({ maxLargestDayBps: 4_000, period: "all_time", qualifyingDayMinimum: 0 })).toEqual({ maxLargestDayBps: 4_000, period: "all_time", qualifyingDayMinimum: 0 });
     expect(parseEvaluationConsistency({ maxLargestDayBps: 0 })).toBeNull();
+  });
+
+  it("checks an evaluation's best day against the profit target", async () => {
+    const { evaluationConsistency } = await import("@/lib/engine");
+    // Tradeify Select 100K at 40%: up to $2,400 on the $6,000 target.
+    expect(evaluationConsistency(115_000, 255_500, 600_000, 4_000)).toEqual({ percentageBps: 1_917, maxBestDay: 240_000, within: true, effectiveTarget: 600_000, neededToPass: 344_500 });
+    // A $3,000 best day at 40% raises the profit needed to $7,500.
+    expect(evaluationConsistency(300_000, 500_000, 600_000, 4_000)).toMatchObject({ within: false, effectiveTarget: 750_000, neededToPass: 250_000 });
+    // 30% and 50% options.
+    expect(evaluationConsistency(0, 0, 600_000, 3_000).maxBestDay).toBe(180_000);
+    expect(evaluationConsistency(0, 0, 600_000, 5_000).maxBestDay).toBe(300_000);
   });
 });

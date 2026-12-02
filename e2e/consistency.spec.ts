@@ -8,9 +8,10 @@ test.describe("consistency uses each firm's published rule (demo)", () => {
     await page.getByRole("combobox", { name: "Account" }).selectOption({ label: "Tradeify 100K evaluation (Evaluation)" });
     await expect(page.getByText("Tradeify’s published rule")).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Evaluation consistency limit" })).toHaveValue("4000");
-    await expect(page.getByText(/30%/)).toHaveCount(0);
+    // Evaluations are measured against the profit target: 40% of a $6,000 target is $2,400.
+    await expect(page.getByText(/Best day can be up to \$2,400\.00 at the \$6,000\.00 target/)).toBeVisible();
     const limit = page.getByRole("combobox", { name: "Firm’s limit" });
-    await limit.selectOption({ label: "50% (with the consistency add-on)" });
+    await limit.selectOption({ label: "50%" });
     await expect(page.getByText("50%", { exact: true }).first()).toBeVisible();
     // The evaluation box in the firm's rule card offers the same choice and stays in step.
     const evalBox = page.getByRole("combobox", { name: "Evaluation consistency limit" });
@@ -32,8 +33,9 @@ test.describe("consistency in My Accounts (demo)", () => {
     await dialog.getByLabel(/^Plan/).fill("Select 50K");
     const limit = dialog.getByRole("combobox", { name: "Consistency limit" });
     await expect(limit.locator("option", { hasText: "40% (standard) of total profit" })).toHaveCount(1);
-    await expect(limit.locator("option", { hasText: "50% (with the consistency add-on) of total profit" })).toHaveCount(1);
-    await limit.selectOption({ label: "50% (with the consistency add-on) of total profit" });
+    await expect(limit.locator("option", { hasText: "30% of total profit" })).toHaveCount(1);
+    await expect(limit).toHaveValue("limit-4000");
+    await limit.selectOption({ label: "50% of total profit" });
     await expect(limit).toHaveValue("limit-5000");
   });
 });
