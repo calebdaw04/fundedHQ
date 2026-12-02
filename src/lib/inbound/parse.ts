@@ -149,7 +149,15 @@ function feeCategory(text: string): ExpenseCategory | null {
 
 function gmailConfirmation(email: InboundEmail, text: string): ParsedEmail | null {
   if (domainOf(email.from) !== "google.com" || !/forwarding confirmation/i.test(email.subject)) return null;
-  const code = /#\s?(\d{6,12})/.exec(email.subject)?.[1] ?? /confirmation code:\s*(\d{6,12})/i.exec(text)?.[1] ?? null;
+  // Gmail has put the code in the subject ("(#123456789) Gmail Forwarding Confirmation")
+  // and in the body ("Confirmation code: 123456789"); fall back to any 6–12 digit number
+  // in the body that isn't part of a link.
+  const bodyText = `${text}\n${htmlToText(email.html)}`;
+  const code =
+    /#\s?(\d{6,12})/.exec(email.subject)?.[1] ??
+    /confirmation code\D{0,20}(\d{6,12})/i.exec(bodyText)?.[1] ??
+    /(?<![\w/=.-])(\d{8,12})(?![\w/=.-])/.exec(bodyText.replace(/https?:\/\/\S+/g, " "))?.[1] ??
+    null;
   const link = /(https:\/\/mail(?:-settings)?\.google\.com\/mail\/[^\s"'<>]+)/i.exec(`${text}\n${email.html}`)?.[1] ?? null;
   return { kind: "gmail_confirmation", code, link };
 }

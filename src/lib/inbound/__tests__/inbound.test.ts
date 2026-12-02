@@ -51,6 +51,10 @@ describe("reading forwarded firm emails", () => {
   it("spots Gmail's forwarding confirmation and its code", () => {
     const p = parseFirmEmail(email("forwarding-noreply@google.com", "(#123456789) Gmail Forwarding Confirmation - Receive Mail from me@gmail.com", "Confirmation code: 123456789"));
     expect(p).toMatchObject({ kind: "gmail_confirmation", code: "123456789" });
+    // Newer subjects leave the code out; it's only in the body (sometimes only the HTML).
+    const html = "<p>Confirmation code: <b>987654321</b></p><p><a href='https://mail-settings.google.com/mail/vf-%5B123%5D'>link</a></p>";
+    expect(parseFirmEmail(email("forwarding-noreply@google.com", "(Gmail Forwarding Confirmation - Receive Mail from me@gmail.com", "", html))).toMatchObject({ code: "987654321" }));
+    expect(parseFirmEmail(email("forwarding-noreply@google.com", "Gmail Forwarding Confirmation", "Your code is 555123456 to confirm."))).toMatchObject({ code: "555123456" });
   });
 
   it("prefers the total line and handles thousands", () => {
