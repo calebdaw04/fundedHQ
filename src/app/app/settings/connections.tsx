@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Card, CardBody, CardHeader, CardTitle, Select } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export function Connections({ available, status, lastSyncedAt, lastError, links,
         {!available ? (
           <div className="rounded-md border border-line px-3 py-2 text-muted">
             <p className="font-medium text-fg">Coming soon: waiting for Tradovate’s approval</p>
-            <p className="mt-1">Tradovate only lets approved apps connect to prop firm accounts. Until FundedHQ is approved, use <a className="underline" href="/app/import">CSV import</a> after each session.</p>
+            <p className="mt-1">Tradovate only lets approved apps connect to prop firm accounts. Until FundedHQ is approved, use <Link className="underline" href="/app/import">CSV import</Link> after each session.</p>
           </div>
         ) : !connected ? (
           <Button asChild>
