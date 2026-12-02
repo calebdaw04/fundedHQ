@@ -7,6 +7,7 @@ export const ENTITY_BY_PREFIX: Record<string, string> = {
   rules: "rule_version",
   billing: "subscription",
   user: "user",
+  integration: "integration",
 };
 
 /** "expense.create" → "expense"; unknown prefixes are left unlabelled. */

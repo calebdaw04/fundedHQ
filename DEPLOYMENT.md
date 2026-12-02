@@ -44,6 +44,9 @@ Use a **new** project for production, not the one you test with.
 | `RESEND_API_KEY` | Resend → API keys | **no** |
 | `EMAIL_FROM` | e.g. `FundedHQ <alerts@yourdomain.com>` (verified domain) | no |
 | `CRON_SECRET` | any long random string (`openssl rand -hex 32`) | **no** |
+| `TRADOVATE_CLIENT_ID`, `TRADOVATE_CLIENT_SECRET` | from Tradovate, once FundedHQ is approved (see section 4b) | **no** |
+| `TRADOVATE_REDIRECT_URI` | `https://<your-domain>/api/integrations/tradovate/callback`, registered with Tradovate | **no** |
+| `INTEGRATION_ENCRYPTION_KEY` | `openssl rand -base64 32`; encrypts stored Tradovate tokens. Never change it without reconnecting everyone | **no** |
 | `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | `true` only if Google is set up | yes |
 | `STRIPE_ALLOW_LIVE` | **leave unset** until live payments are authorised | no |
 
@@ -62,6 +65,16 @@ Until live payments are explicitly authorised, production uses **Stripe test mod
 ## 4. Scheduled alerts
 
 `vercel.json` runs `/api/cron/notifications` on weekdays at 12:30 UTC (7:30 am Chicago in winter). Vercel sends `Authorization: Bearer $CRON_SECRET` automatically when `CRON_SECRET` is set. Check **Vercel → Settings → Cron Jobs** after deploying.
+
+## 4b. Tradovate connection (read-only sync)
+
+Off until all four Tradovate variables above are set; until then Settings shows "Coming soon" and traders use CSV import.
+
+1. Get OAuth credentials: apply to the NinjaTrader Ecosystem / Tradovate partner program (the draft application is in the "Tradovate partner application" doc). Prop firm accounts can't use personal API keys.
+2. Register the redirect URI exactly as `TRADOVATE_REDIRECT_URI`.
+3. Set the variables in Vercel and redeploy. In Settings → Connected platforms, click **Connect Tradovate**, approve on Tradovate's page, then link each Tradovate account to a FundedHQ account.
+4. Syncing: every 2 minutes while FundedHQ is open, **Sync now**, and `/api/cron/integrations` (weekdays 21:30 UTC, after the 4 pm Chicago close). On Vercel Pro you can run that cron every 5 minutes (`*/5 13-22 * * 1-5`).
+5. What's synced: today's result (cash now − cash at the start of the trading day, including fees), the balance and equity. Days before the connection, or days when nothing synced, still come from CSV import. Synced days win over manual and CSV entries for the same day.
 
 ## 5. After deploying — smoke test
 

@@ -24,6 +24,14 @@ This document describes how FundedHQ protects user data, what was checked, what 
 | **Email** | Alert emails are HTML-escaped and only sent to the account’s own address, only when the user turned email on. |
 | **Data rights** | Users can download all their data (Settings → Export) and delete their account, which removes every row they own; audit entries are kept with the user detached. |
 
+### Tradovate connection
+
+- Traders sign in on Tradovate's own page (OAuth with a one-time `state` checked in constant time); FundedHQ never asks for or stores passwords.
+- Access tokens are encrypted with AES-256-GCM using `INTEGRATION_ENCRYPTION_KEY` before they're stored, in `integration_secrets`, which has no grants for signed-in users or visitors (only the server's service role). Tested in the database tests.
+- Tokens are only used for reads (account list, balance snapshot) and renewal. FundedHQ never places or changes orders.
+- API hostnames returned by Tradovate are accepted only if they're Tradovate/NinjaTrader domains, so a bad reply can't redirect tokens elsewhere. Requests time out after 10 seconds and don't follow redirects.
+- Disconnecting deletes the token and account links immediately.
+
 ## What was checked in this review
 
 - Every `"use server"` export: session check, input validation, RLS reliance. ✔ (`setArchivedAction` / `setBreachedAction` check via a shared helper; sign-in, sign-up and password reset are public by design.)

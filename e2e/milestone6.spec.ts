@@ -79,3 +79,18 @@ test.describe("layout on small screens", () => {
     });
   }
 });
+
+test.describe("Tradovate connection (switched off without credentials)", () => {
+  test("connect and callback don't start anything until Tradovate is configured", async ({ request }) => {
+    for (const path of ["/api/integrations/tradovate/connect", "/api/integrations/tradovate/callback?code=x&state=y"]) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status()).toBeGreaterThanOrEqual(300);
+      expect(res.status()).toBeLessThan(400);
+      expect(res.headers()["location"]).toContain("tradovate=unavailable");
+    }
+  });
+  test("the scheduled sync needs the cron secret", async ({ request }) => {
+    const res = await request.get("/api/cron/integrations");
+    expect(res.status()).toBe(401);
+  });
+});

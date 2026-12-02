@@ -26,7 +26,7 @@ type Modal =
   | { kind: "delete"; d: DerivedAccount }
   | null;
 
-const SOURCE_LABEL = { demo: "Demo data", manual: "Manual", csv_import: "CSV import", integration: "Integration" } as const;
+const SOURCE_LABEL = { demo: "Demo data", manual: "Manual", csv_import: "CSV import", integration: "Synced from Tradovate" } as const;
 
 /** Run a workspace action and report a failure through `onError`. */
 async function run(result: Promise<ActionResult>, onError: (msg: string) => void): Promise<boolean> {

@@ -204,6 +204,25 @@ select pg_temp.must_equal('admins have no account limit', (select count(*) from 
 reset role;
 delete from auth.users where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
+-- Tradovate connection: tokens are sealed, links are read-only and private ---------
+reset role;
+insert into public.integration_connections (id, user_id, provider, status) values ('44444444-4444-4444-4444-444444444444', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'tradovate', 'active');
+insert into public.integration_secrets (connection_id, access_token_ciphertext, expires_at) values ('44444444-4444-4444-4444-444444444444', 'v1.x.y.z', now() + interval '1 hour');
+insert into public.integration_account_links (connection_id, user_id, provider_account_id, provider_account_name, environment) values ('44444444-4444-4444-4444-444444444444', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '123', 'APEX-1', 'demo');
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select pg_temp.must_equal('users see their own Tradovate account links', (select count(*) from public.integration_account_links), 1);
+select pg_temp.must_fail_with('users can never read stored tokens', 'permission denied', $q$select * from public.integration_secrets$q$);
+select pg_temp.must_fail_with('users can''t write links directly', 'permission denied', $q$update public.integration_account_links set provider_account_name = 'x'$q$);
+select pg_temp.must_fail_with('users can''t create connections directly', 'permission denied', $q$insert into public.integration_connections (user_id, provider) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'mock')$q$);
+reset role;
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select pg_temp.must_equal('other users'' Tradovate links are hidden', (select count(*) from public.integration_account_links), 0);
+select pg_temp.must_fail_with('visitors and other users can''t read tokens either', 'permission denied', $q$select * from public.integration_secrets$q$);
+reset role;
+select pg_temp.as_user(null);
+select pg_temp.must_fail_with('visitors can''t read links', 'permission denied', $q$select * from public.integration_account_links$q$);
+reset role;
+
 -- Deleting an account keeps its expenses; deleting the user removes everything ------
 select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
 delete from public.trading_accounts where id = '11111111-1111-1111-1111-111111111111';
