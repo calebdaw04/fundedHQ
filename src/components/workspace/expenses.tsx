@@ -326,7 +326,8 @@ function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: () => voi
   const [pending, setPending] = React.useState(false);
   const accounts = derived.filter((d) => !d.account.archived || d.account.id === expense?.accountId);
   const [accountId, setAccountId] = React.useState(expense?.accountId ?? "");
-  const firms = React.useMemo(() => [...new Set([...FIRM_OPTIONS, ...derived.map((d) => d.account.firm), ...(expense?.firm ? [expense.firm] : [])])].sort((a, b) => a.localeCompare(b)), [derived, expense?.firm]);
+  const savedFirm = expense?.firm ?? null;
+  const firms = React.useMemo(() => [...new Set([...FIRM_OPTIONS, ...derived.map((d) => d.account.firm), ...(savedFirm ? [savedFirm] : [])])].sort((a, b) => a.localeCompare(b)), [derived, savedFirm]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
