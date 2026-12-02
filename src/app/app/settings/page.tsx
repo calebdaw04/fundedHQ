@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { SettingsForms } from "./settings-forms";
 import { Connections, type TradovateLinkView } from "./connections";
 import { isTradovateConfigured } from "@/lib/integrations/tradovate/config.server";
-import { inboundAddress, inboundConfig } from "@/lib/inbound/config.server";
+import { inboundAddress, inboundConfig, inboundSetupProblems } from "@/lib/inbound/config.server";
 import { FIRM_EMAIL_IDENTITIES } from "@/lib/inbound/parse";
 import { Forwarding, type ForwardedEmailView } from "./forwarding";
 
@@ -75,6 +75,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       />
       <Forwarding
         available={inbound !== null}
+        setupProblems={inbound ? [] : inboundSetupProblems()}
         address={inbound && token ? inboundAddress(token, inbound.domain) : null}
         emails={forwardedViews}
         firmDomains={FIRM_EMAIL_IDENTITIES.map((f) => f.domains[0]!)}

@@ -27,6 +27,8 @@ export interface ForwardingProps {
   emails: ForwardedEmailView[];
   /** Sender domains of every firm, for the Gmail filter. */
   firmDomains: string[];
+  /** Which server settings are missing or wrong (names only, never values). */
+  setupProblems?: string[];
 }
 
 const STATUS: Record<ForwardedEmailView["status"], { label: string; tone: "accent" | "warn" | "neutral" }> = {
@@ -39,7 +41,7 @@ const STATUS: Record<ForwardedEmailView["status"], { label: string; tone: "accen
 const money = (c: number | null) => (c === null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export function Forwarding({ available, address, emails, firmDomains }: ForwardingProps) {
+export function Forwarding({ available, address, emails, firmDomains, setupProblems = [] }: ForwardingProps) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
   const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
@@ -70,7 +72,14 @@ export function Forwarding({ available, address, emails, firmDomains }: Forwardi
         </p>
 
         {!available ? (
-          <p className="rounded-md border border-line bg-bg-2 px-3 py-2 text-muted">Email forwarding isn’t switched on yet. Until then, add fees on the Expenses page.</p>
+          <div className="rounded-md border border-line bg-bg-2 px-3 py-2 text-muted">
+            <p>Email forwarding isn’t switched on yet. Until then, add fees on the Expenses page.</p>
+            {setupProblems.length ? (
+              <ul className="mt-2 list-disc pl-5 text-[12px] text-warn">
+                {setupProblems.map((p) => <li key={p}>{p}</li>)}
+              </ul>
+            ) : null}
+          </div>
         ) : !address ? (
           <Button onClick={() => run(() => createForwardingAddressAction(false))} disabled={pending}>{pending ? "Creating…" : "Create my forwarding address"}</Button>
         ) : (
