@@ -108,7 +108,7 @@ function ConsistencyPanel({
         <p className="text-sm text-muted">Net profit for the period is zero or negative, so a percentage can’t be calculated. The figure above is how much net profit would be needed for the largest day to sit within the threshold.</p>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader><CardTitle>Daily profit distribution</CardTitle><span className="text-xs text-subtle">Share of period net profit</span></CardHeader>
           <CardBody>

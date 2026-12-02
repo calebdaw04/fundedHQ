@@ -52,7 +52,7 @@ export function RulesView() {
         actions={canEditRules ? <Button asChild variant="secondary" size="sm" className="h-9"><Link href={`${basePath}/admin/rules`}><Pencil /> Rule editor</Link></Button> : null}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav aria-label="Firms" className="h-fit rounded-lg border border-line bg-card p-1">
           <ul>
             {firms.map((f) => (

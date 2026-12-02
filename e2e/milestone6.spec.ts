@@ -58,8 +58,11 @@ test.describe("layout on small screens", () => {
         if (document.documentElement.scrollWidth > width + 1) {
           for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
             const r = el.getBoundingClientRect();
-            if (r.right > width + 1 && el.closest("[class*='overflow-x-auto']") === null) {
-              wide.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} right=${Math.round(r.right)}`);
+            const parent = el.parentElement?.getBoundingClientRect();
+            // Report the outermost element that sticks out past the screen edge.
+            if (r.right > width + 1 && (!parent || parent.right <= width + 1)) {
+              const cs = getComputedStyle(el);
+              wide.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} right=${Math.round(r.right)} position=${cs.position} text=${(el.textContent ?? "").trim().slice(0, 40)}`);
             }
           }
         }

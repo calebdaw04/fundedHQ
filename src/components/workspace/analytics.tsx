@@ -121,7 +121,7 @@ export function AnalyticsView() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <Card>
               <CardHeader><CardTitle>By firm</CardTitle></CardHeader>
               <table className="w-full text-sm">
