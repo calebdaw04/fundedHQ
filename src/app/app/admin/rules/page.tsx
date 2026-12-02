@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { loadRuleTemplates } from "@/lib/data/workspace.server";
 import { RuleEditor } from "@/components/admin/rule-editor";
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Rule editor" };
 
 /** Admins only. Everyone else gets "not found", so the page's existence isn't advertised. */
 export default async function Page() {
+  if (!isSupabaseConfigured()) redirect("/login");
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login?next=/app/admin/rules");

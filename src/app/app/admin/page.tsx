@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { loadAdminStats, loadAdminUsers, loadAuditLog, loadRecentImports } from "@/lib/admin/data.server";
 import { PLAN_NAME } from "@/lib/billing/plans";
 import { stripeMode } from "@/lib/billing/stripe.server";
@@ -26,6 +27,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US"
 
 /** Admins only; everyone else gets "not found". All data here is read-only. */
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; audit?: string }> }) {
+  if (!isSupabaseConfigured()) redirect("/login");
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login?next=/app/admin");

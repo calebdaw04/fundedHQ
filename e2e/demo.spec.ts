@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSection } from "./helpers";
 
 test.describe("demo workspace", () => {
   test("overview separates simulated P&L from cash", async ({ page }) => {
@@ -41,9 +42,10 @@ test.describe("demo workspace", () => {
     await dialog.getByLabel("Prop firm").selectOption("Topstep");
     await dialog.getByLabel("Nickname").fill("No rules yet");
     await dialog.getByLabel("Account type").selectOption("sim_funded");
-    await dialog.getByLabel(/Fill the other payout rules/).uncheck();
+    // Payout rules start blank (unknown) for new accounts.
     await dialog.getByRole("button", { name: "Add accounts" }).click();
-    await page.goto("/demo/payouts");
+    await expect(page.getByText("No rules yet")).toBeVisible();
+    await openSection(page, "Payout Center");
     await expect(page.getByText("Unable to verify eligibility").first()).toBeVisible();
   });
 

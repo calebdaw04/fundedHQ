@@ -79,6 +79,10 @@ jobs:
       - run: npm run test:e2e
         env:
           CI: "true"
+      - name: Show page snapshots for failed tests
+        if: failure()
+        run: |
+          for f in $(find test-results -name error-context.md 2>/dev/null | grep -v retry | head -8); do echo "::group::$f"; head -c 6000 "$f"; echo "::endgroup::"; done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

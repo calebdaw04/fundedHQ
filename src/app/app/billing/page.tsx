@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { loadPlanState } from "@/lib/data/entitlements.server";
 import { priceIdFor, stripeMode } from "@/lib/billing/stripe.server";
 import { BillingView } from "@/components/billing/billing-view";
@@ -8,6 +9,7 @@ import { BillingView } from "@/components/billing/billing-view";
 export const metadata: Metadata = { title: "Billing" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+  if (!isSupabaseConfigured()) redirect("/login");
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login?next=/app/billing");

@@ -35,7 +35,8 @@ test.describe("calendar, expenses, analytics and CSV import (demo)", () => {
 
   test("imports a daily CSV, flags bad rows and skips days already imported", async ({ page }) => {
     await page.goto("/demo/import");
-    await page.getByLabel("Account", { exact: true }).selectOption({ index: 1 });
+    // A select's accessible name includes its chosen option, so match the start of the label.
+    await page.getByRole("combobox", { name: /^Account/ }).selectOption({ index: 1 });
     const csv = "Date,Net P&L,Trades\n11/02/2026,$250.00,4\n11/03/2026,(120.50),2\nnot a date,5,1\n";
     await page.getByLabel("CSV file").setInputFiles({ name: "days.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await expect(page.getByText("Line 4: “not a date” isn’t a date.")).toBeVisible();

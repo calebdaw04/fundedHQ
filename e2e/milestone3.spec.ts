@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSection } from "./helpers";
 
 test.describe("firm rules and templates (demo)", () => {
   test("Firm Rules shows the fictional template with its label and history", async ({ page }) => {
@@ -22,7 +23,7 @@ test.describe("firm rules and templates (demo)", () => {
     await dialog.getByLabel("Nickname").fill("From template");
     await dialog.getByRole("button", { name: "Add accounts" }).click();
     await expect(page.getByText("From template")).toBeVisible();
-    await page.goto("/demo/rules");
+    await openSection(page, "Firm Rules");
     await expect(page.getByText(/50K template, version 2/)).toBeVisible();
   });
 
