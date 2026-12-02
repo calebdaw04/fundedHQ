@@ -318,7 +318,7 @@ function FirmRuleCard({
         {firmPlan ? (
           <>
             <dl className="grid gap-2 sm:grid-cols-2">
-              <div className={cn("rounded-md border px-3 py-2", stage === "evaluation" ? "border-accent/40" : "border-line")}>
+              <div className="rounded-md border border-line px-3 py-2">
                 <dt className="text-[11px] text-subtle">Evaluation{stage === "evaluation" ? " (this account)" : ""}</dt>
                 {stage === "evaluation" && limitOptions ? (
                   <dd className="mt-1">
@@ -331,7 +331,7 @@ function FirmRuleCard({
                   <dd className="font-medium">{firmPlan.evaluation === null ? "No evaluation on this plan" : describeRule(firmPlan.evaluation)}</dd>
                 )}
               </div>
-              <div className={cn("rounded-md border px-3 py-2", stage === "funded" ? "border-accent/40" : "border-line")}>
+              <div className="rounded-md border border-line px-3 py-2">
                 <dt className="text-[11px] text-subtle">Funded{stage === "funded" ? ` (this account, payout ${payoutNumber})` : ""}</dt>
                 <dd className="font-medium">{describeRule(firmPlan.funded)}</dd>
               </div>
