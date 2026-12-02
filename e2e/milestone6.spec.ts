@@ -66,7 +66,14 @@ test.describe("layout on small screens", () => {
             }
           }
         }
-        return { width, scrollWidth: document.documentElement.scrollWidth, wide: wide.slice(0, 8) };
+        const chain: string[] = [];
+        let n: HTMLElement | null = document.querySelector("table");
+        while (n) {
+          const r = n.getBoundingClientRect();
+          chain.push(`${n.tagName.toLowerCase()} l=${Math.round(r.left)} r=${Math.round(r.right)} ox=${getComputedStyle(n).overflowX} sw=${n.scrollWidth} cw=${n.clientWidth}`);
+          n = n.parentElement;
+        }
+        return { width, scrollWidth: document.documentElement.scrollWidth, vv: window.visualViewport?.width, inner: window.innerWidth, wide: wide.slice(0, 8), chain };
       });
       expect(overflow.scrollWidth, JSON.stringify(overflow, null, 2)).toBeLessThanOrEqual(overflow.width + 1);
     });
