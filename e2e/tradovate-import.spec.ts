@@ -11,7 +11,7 @@ test("a Tradovate Performance export is recognised and filled in automatically (
   await page.getByLabel("CSV file").setInputFiles({ name: "Performance.csv", mimeType: "text/csv", buffer: Buffer.from(FILE) });
   await expect(page.getByText(/Recognised a Tradovate Performance export/)).toBeVisible();
   // The required columns are already chosen: Close date, Symbol and P&L.
-  for (const [label, value] of [["Date", "0"], ["Symbol", "1"], ["P&L", "4"]] as const) {
-    await expect(page.getByRole("combobox", { name: label, exact: true })).toHaveValue(value);
+  for (const [label, value] of [[/^Date(?! format)/, "0"], [/^Symbol/, "1"], [/^P&L/, "4"]] as const) {
+    await expect(page.getByRole("combobox", { name: label })).toHaveValue(value);
   }
 });
