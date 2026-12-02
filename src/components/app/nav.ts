@@ -12,6 +12,7 @@ import {
   Receipt,
   Scale,
   Settings,
+  Shield,
   Upload,
   Wallet,
 } from "lucide-react";
@@ -25,6 +26,8 @@ export interface NavItem {
   milestone?: number;
   /** Plan feature the section needs, if any. */
   feature?: Feature;
+  /** Only shown to admins. */
+  adminOnly?: boolean;
 }
 
 export const WORKSPACE_NAV: NavItem[] = [
@@ -41,6 +44,7 @@ export const WORKSPACE_NAV: NavItem[] = [
   { segment: "notifications", label: "Notifications", icon: Bell, feature: "notifications" },
   { segment: "settings", label: "Settings", icon: Settings },
   { segment: "billing", label: "Billing", icon: CreditCard },
+  { segment: "admin", label: "Admin", icon: Shield, adminOnly: true },
 ];
 
 export function navHref(basePath: string, segment: string): string {

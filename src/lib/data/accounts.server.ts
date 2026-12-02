@@ -3,6 +3,7 @@ import type { createClient } from "@/lib/supabase/server";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ActionResult } from "@/lib/validation/result";
 import { bulkNames, draftToRow } from "./mappers";
+import { entityTypeFor } from "./audit";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -36,7 +37,7 @@ export async function audit(
 ) {
   const { error } = await supabase
     .from("audit_logs")
-    .insert({ user_id: userId, action, entity_type: "trading_account", entity_id: entityId, metadata });
+    .insert({ user_id: userId, action, entity_type: entityTypeFor(action), entity_id: entityId, metadata });
   if (error) console.error("[audit]", action, error.message);
 }
 

@@ -12,11 +12,11 @@ import { cn } from "@/lib/utils";
 
 function NavLinks({ basePath, collapsed, onNavigate }: { basePath: string; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { entitlements, notifications } = useWorkspace();
+  const { entitlements, notifications, canEditRules } = useWorkspace();
   const unread = notifications.filter((n) => !n.read).length;
   return (
     <ul className="space-y-0.5">
-      {WORKSPACE_NAV.map(({ segment, label, icon: Icon, milestone, feature }) => {
+      {WORKSPACE_NAV.filter((n) => !n.adminOnly || canEditRules).map(({ segment, label, icon: Icon, milestone, feature }) => {
         const locked = feature ? !can(entitlements, feature) : false;
         const href = navHref(basePath, segment);
         const active = segment === "" ? pathname === basePath : pathname.startsWith(href);

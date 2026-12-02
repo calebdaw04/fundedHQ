@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { entityTypeFor } from "@/lib/data/audit";
 import { buildWorkspace, bulkNames, mergeDailyRows, parsePayoutRules, type AccountRow, type DailyPnlRow, type ExpenseRow, type PayoutRow } from "@/lib/data/mappers";
 
 const day = (over: Partial<DailyPnlRow>): DailyPnlRow => ({
@@ -126,5 +127,14 @@ describe("bulkNames", () => {
       { nickname: "Eval #3", identifier: "XFA-03" },
     ]);
     expect(bulkNames("Eval", "", 2).every((n) => n.identifier === null)).toBe(true);
+  });
+});
+
+describe("entityTypeFor", () => {
+  it("labels audit entries by their action prefix", () => {
+    expect(entityTypeFor("account.update")).toBe("trading_account");
+    expect(entityTypeFor("expense.delete")).toBe("expense");
+    expect(entityTypeFor("rules.publish")).toBe("rule_version");
+    expect(entityTypeFor("something.else")).toBeNull();
   });
 });
