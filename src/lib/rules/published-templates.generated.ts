@@ -2181,7 +2181,7 @@ export const PUBLISHED_TEMPLATES: RuleTemplate[] = [
     "profitTarget": 300000,
     "minTradingDaysToPass": null,
     "newsTradingRestriction": null,
-    "positionLimit": null,
+    "positionLimit": "4 minis / 40 micros",
     "sourceUrl": "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program",
     "lastVerifiedDate": "2026-12-01",
     "verificationStatus": "verified",

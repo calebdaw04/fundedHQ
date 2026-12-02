@@ -279,6 +279,7 @@ export const FIRMS = [
         source: "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program",
         rows: sizes([50_000, 100_000, 150_000], (i) => ({
           profitTarget: [3_000, 6_000, 9_000][i],
+          position: i === 0 ? "4 minis / 40 micros" : undefined,
           drawdown: { method: "eod_trailing", maxDrawdown: [1_500, 3_000, 4_500][i], dailyLoss: [1_000, 1_500, 2_250][i], dailyLossHard: true },
         })),
       },

@@ -292,6 +292,7 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
         match: ["futures daily", "one step daily", "daily"],
         evaluation: pct(50),
         funded: none,
+        note: "Futures Daily 50K (Alpha Funded's futures site): 4 minis / 40 micros, $3,000 target, $1,500 max drawdown (EOD trailing, not intraday), $1,000 daily loss, 50% consistency.",
         source: { label: "Alpha Funded help: Futures Daily", url: "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program" },
       },
       {

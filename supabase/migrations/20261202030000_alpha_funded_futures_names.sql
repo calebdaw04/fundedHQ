@@ -69,3 +69,12 @@ where account_type = 'sim_funded'
     where firm_id = (select id from public.prop_firms where name = 'Alpha Funded') and name = 'Futures Flex 50K')
   and payout ? 'maxPayout'
   and payout->'maxPayout' = 'null'::jsonb;
+
+-- Futures Daily 50K evaluation position limit, from Alpha Funded's futures site.
+update public.rule_versions
+set position_limit = '4 minis / 40 micros'
+where account_type = 'evaluation'
+  and plan_id in (
+    select id from public.firm_plans
+    where firm_id = (select id from public.prop_firms where name = 'Alpha Funded') and name = 'Futures Daily 50K')
+  and position_limit is null;
