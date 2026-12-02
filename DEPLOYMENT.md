@@ -19,7 +19,7 @@ Use a **new** project for production, not the one you test with.
 2. In **SQL Editor**, run each file in `supabase/migrations/` **in order of their names**, then `supabase/seed.sql`. (Or with the Supabase CLI: `supabase link` then `supabase db push`.)
 3. **Authentication → URL Configuration**: Site URL `https://yourdomain.com`; Redirect URLs `https://yourdomain.com/auth/callback`.
 4. **Authentication → Providers → Email**: confirm email on. **Authentication → SMTP**: connect Resend (or another provider) on your own domain — Supabase’s built-in sender is for testing only.
-5. Optional: enable Google sign-in and MFA.
+5. Optional: enable Google and Microsoft (Azure) sign-in and MFA. For each, add the production address to the provider's allowed origins/redirects and to Supabase → Authentication → URL Configuration. Publish the Google app (Audience → Publish app) so sign-in is not limited to test users.
 6. Make yourself admin (once): `update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'you@yourdomain.com');`
 
 ## 2. Hosting (Vercel)
@@ -48,6 +48,7 @@ Use a **new** project for production, not the one you test with.
 | `TRADOVATE_REDIRECT_URI` | `https://<your-domain>/api/integrations/tradovate/callback`, registered with Tradovate | **no** |
 | `INTEGRATION_ENCRYPTION_KEY` | `openssl rand -base64 32`; encrypts stored Tradovate tokens. Never change it without reconnecting everyone | **no** |
 | `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | `true` only if Google is set up | yes |
+| `NEXT_PUBLIC_MICROSOFT_AUTH_ENABLED` | `true` only if the Azure (Microsoft) provider is set up in Supabase | yes |
 | `STRIPE_ALLOW_LIVE` | **leave unset** until live payments are authorised | no |
 
 Never put a server-only value in a `NEXT_PUBLIC_` variable.
