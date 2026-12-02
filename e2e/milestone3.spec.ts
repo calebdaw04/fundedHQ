@@ -19,6 +19,11 @@ test.describe("firm rules and templates (demo)", () => {
     await search.press("Enter");
     await expect(page.getByRole("heading", { name: "Alpha Funded" })).toBeVisible();
     await expect(page.getByText("Futures Flex 50K").first()).toBeVisible();
+    // Firms added later are searchable too.
+    await search.fill("tradeday");
+    await search.press("Enter");
+    await expect(page.getByRole("heading", { name: "TradeDay" })).toBeVisible();
+    await expect(page.getByText("Fast Pass 50K").first()).toBeVisible();
     // A firm with nothing on file says so instead of inventing rules.
     await search.fill("zzz unknown firm");
     await expect(page.getByText(/No rules on file for “zzz unknown firm”/)).toBeVisible();

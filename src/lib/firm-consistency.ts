@@ -1,5 +1,5 @@
 /**
- * Published consistency rules by firm, plan and stage, checked 2026-12-01.
+ * Published consistency rules by firm, plan and stage, checked 2026-12-01 (firms added later show their own date).
  *
  * Every entry comes from the firm's own help center or website (kind "official").
  * Firms change these often and differ by plan, so the Consistency Tracker shows
@@ -314,6 +314,137 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
         },
         note: "20% for the first payout, rising 5% per payout to 40% from the fifth. Resets after each payout.",
         source: { label: "Alpha Funded help: Instant Zero", url: "https://faq.alphafunded.com/en/articles/15366103-futures-instant-zero" },
+      },
+    ],
+  },
+  // Firms added on 2026-12-02 (see scripts/rule-templates/data.mjs, MORE_FIRMS).
+  {
+    firm: "Bulenox",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "Master account",
+        match: ["master", "option", "qualification"],
+        evaluation: null,
+        funded: pct(40),
+        note: "Master account: your best profitable day can be at most 40% of total profit when you request a payout. Missing it blocks the payout; it doesn't fail the account. The Qualification page wasn't reachable, so the evaluation isn't on record.",
+        source: { label: "Bulenox help: Master Account", url: "https://bulenox.com/help/master-account/" },
+      },
+    ],
+  },
+  {
+    firm: "DayTraders.com",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "EOD evaluation and Pro account",
+        match: ["eod", "pro"],
+        evaluation: pct(50),
+        funded: pct(30),
+        note: "Evaluation: 50%; if it isn't met you keep trading until it is. Pro account: 30%.",
+        source: { label: "DayTraders help: EOD account rules", url: "https://intercom.help/daytraders/en/articles/14473672-eod-account-rules" },
+      },
+    ],
+  },
+  {
+    firm: "Earn2Trade",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "Trader Career Path",
+        match: ["tcp", "career"],
+        evaluation: pct(30),
+        funded: null,
+        note: "30% consistency rule on the evaluation. The page doesn't state one for the LiveSim account.",
+        source: { label: "Earn2Trade: Trader Career Path", url: "https://earn2trade.com/trader-career-path" },
+      },
+      {
+        plan: "Gauntlet Mini",
+        match: ["gauntlet", "gau"],
+        evaluation: pct(30),
+        funded: none,
+        note: "30% consistency rule on the evaluation; funded accounts have no consistency rule.",
+        source: { label: "Earn2Trade: Gauntlet Mini", url: "https://earn2trade.com/gauntlet-mini" },
+      },
+    ],
+  },
+  {
+    firm: "Funded Futures Family",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "Classic",
+        match: ["classic"],
+        evaluation: pct(50, "profit_target"),
+        funded: null,
+        note: "Classic evaluation: no more than 50% of the profit target can come from a single day, and the rest must be earned on at least one other day.",
+        source: { label: "Funded Futures Family help: how the evaluation works", url: "https://intercom.help/funded-futures-family/en/articles/11174773-how-the-evaluation-works" },
+      },
+      {
+        plan: "Elite and Premiere",
+        match: ["elite", "premiere"],
+        evaluation: none,
+        funded: null,
+        note: "No consistency rule on Elite and Premiere evaluations.",
+        source: { label: "Funded Futures Family help: how the evaluation works", url: "https://intercom.help/funded-futures-family/en/articles/11174773-how-the-evaluation-works" },
+      },
+    ],
+  },
+  {
+    firm: "Phidias Propfirm",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "Express to Live",
+        match: ["express", "e2l", "static"],
+        evaluation: none,
+        funded: none,
+        note: "Express to Live has no profit consistency rule.",
+        source: { label: "Phidias Propfirm rules", url: "https://phidiaspropfirm.com/regles" },
+      },
+      {
+        plan: "Fundamental and Premium",
+        match: ["fundamental", "premium"],
+        evaluation: none,
+        funded: pct(30),
+        note: "No consistency rule on the evaluation. On the funded CASH account, no single day may be more than 30% of profit.",
+        source: { label: "Phidias Propfirm rules", url: "https://phidiaspropfirm.com/regles" },
+      },
+    ],
+  },
+  {
+    firm: "Top One Futures",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "Elite Challenge",
+        match: ["elite", "challenge"],
+        evaluation: none,
+        funded: pct(25),
+        note: "No consistency rule during the evaluation. Sim Funded: no single day may be more than 25% of total profit; it resets after a payout.",
+        source: { label: "Top One Futures help: Elite Challenge", url: "https://intercom.help/top-one-futures/en/articles/11020730-overview-of-the-elite-challenge" },
+      },
+    ],
+  },
+  {
+    firm: "TradeDay",
+    checkedOn: "2026-12-02",
+    plans: [
+      {
+        plan: "Quick Pay",
+        match: ["quick"],
+        evaluation: pct(30),
+        funded: none,
+        note: "Quick Pay evaluation: no single day above 30% of total profit. Funded Sim has no consistency requirement.",
+        source: { label: "TradeDay help: What is Quick Pay?", url: "https://tradeday.freshdesk.com/en/support/solutions/articles/103000405228-what-is-quick-pay-" },
+      },
+      {
+        plan: "Fast Pass",
+        match: ["fast"],
+        evaluation: pct(45),
+        funded: pct(45),
+        note: "Fast Pass: no single day above 45% of total profit on the evaluation, and of gross profit (profits + payouts) on Funded Sim accounts opened on or after Jul 26, 2026 (none before that).",
+        source: { label: "TradeDay help: What is Fast Pass?", url: "https://tradeday.freshdesk.com/en/support/solutions/articles/103000405229-what-is-fast-pass-" },
       },
     ],
   },

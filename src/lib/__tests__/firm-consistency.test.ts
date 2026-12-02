@@ -26,6 +26,17 @@ describe("published firm consistency rules", () => {
     expect(guessConsistencyPlan(mffu, "Rapid Intraday 50K")!.evaluation).toMatchObject({ bps: 5_000 });
   });
 
+  it("firms added later pick their plan from the template names", () => {
+    const tradeday = consistencyForFirm("TradeDay")!;
+    expect(guessConsistencyPlan(tradeday, "Fast Pass 50K")!.evaluation).toMatchObject({ bps: 4_500 });
+    expect(guessConsistencyPlan(tradeday, "Quick Pay EOD 50K")!.evaluation).toMatchObject({ bps: 3_000 });
+    expect(guessConsistencyPlan(tradeday, "Quick Pay Funded Sim 50K")!.funded).toEqual({ kind: "none" });
+    const fff = consistencyForFirm("Funded Futures Family")!;
+    expect(guessConsistencyPlan(fff, "Classic 50K")!.evaluation).toMatchObject({ bps: 5_000, basis: "profit_target" });
+    expect(guessConsistencyPlan(fff, "Premiere 50K")!.evaluation).toEqual({ kind: "none" });
+    expect(guessConsistencyPlan(consistencyForFirm("Bulenox")!, "Master 50K")!.funded).toMatchObject({ bps: 4_000 });
+  });
+
   it("Topstep's Combine is measured against the profit target", () => {
     const topstep = consistencyForFirm("Topstep")!;
     expect(guessConsistencyPlan(topstep, "50K Combine")!.evaluation).toEqual({ kind: "limit", bps: 5_500, basis: "profit_target" });
