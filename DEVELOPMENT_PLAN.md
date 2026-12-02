@@ -12,7 +12,7 @@ FundedHQ is a prop firm account management platform for futures day traders. Thi
 | 2 | Supabase schema, authentication, onboarding, persistent accounts | **Code done** — `npm run check` and `npm run build` pass locally (2026-12-01); needs a Supabase project to try end to end |
 | 3 | Drawdown engine, payout calculator, consistency tracker, unit tests, firm rules | **Done** — engine, Firm Rules page, admin rule editor and templates; `npm run check` (171 tests) and `npm run build` pass locally (2026-12-01) |
 | 4 | Trading calendar, expenses, analytics, CSV imports | **Done** — `npm run check` (160 tests) and `npm run build` pass locally (2026-12-01); import against Supabase to be tried |
-| 5 | Stripe billing, entitlements, notifications | **Code done** (2026-12-01) — owner to run `npm run check` / `npm run build`, then set up Stripe test mode and Resend |
+| 5 | Stripe billing, entitlements, notifications | **Done** — `npm run check` (186 tests) and `npm run build` pass locally (2026-12-01); account-limit migration applied in Supabase; Stripe test mode and Resend still to be tried with real keys |
 | 6 | Admin dashboard, security review, end-to-end tests, deployment prep | Not started (e2e specs for M1 written) |
 
 ## How the first sessions were verified
@@ -134,7 +134,7 @@ Known limitations:
 - Trade-level analytics (per-trade win rate, average trade) use the daily trade counts; a per-trade view of the `trades` table can come later.
 - No database migration was needed: the Milestone 2 schema already had `expenses.account_id`, `trade_imports` and `trades`.
 
-## Milestone 5 — Billing and notifications ✅ (code, 2026-12-01)
+## Milestone 5 — Billing and notifications ✅ (2026-12-01; checked and built locally by the owner)
 
 Done:
 - **Plans and entitlements** (`src/lib/billing/plans.ts`), matching the published pricing: Free 2 accounts; Pro 20 accounts plus payouts, consistency, calendar, expenses, CSV and notifications; Elite fair use (500) plus analytics and bulk add. Admins get everything; the demo is fully unlocked. Paid features stay on while a subscription is active, trialing or past due (Stripe retrying).
