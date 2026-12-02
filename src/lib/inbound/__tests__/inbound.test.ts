@@ -24,6 +24,9 @@ describe("reading forwarded firm emails", () => {
   it("finds the original sender in a manually forwarded email", () => {
     const text = "---------- Forwarded message ---------\nFrom: Bulenox <billing@bulenox.com>\nSubject: Receipt\n\nQualification account 50K\nTotal $175.00";
     expect(parseFirmEmail(email("me@gmail.com", "Fwd: Receipt", text))).toMatchObject({ firm: "Bulenox", amount: 17_500, category: "evaluation_fee", confident: true });
+    const old = "---------- Forwarded message ---------\nFrom: Topstep <billing@topstep.com>\nDate: Mon, Mar 3, 2025 at 9:14 AM\nSubject: Receipt\n\nTrading Combine 50K\nTotal $49.00";
+    expect(parseFirmEmail(email("me@gmail.com", "Fwd: Receipt", old))).toMatchObject({ firm: "Topstep", originalDate: "2025-03-03" });
+    expect(parseFirmEmail(email("billing@topstep.com", "Receipt", "Combine\nTotal $49.00"))).toMatchObject({ originalDate: null });
   });
 
   it("asks for review instead of guessing", () => {

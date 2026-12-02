@@ -55,11 +55,13 @@ export async function processReceivedEmail(admin: Admin, event: ReceivedEvent, c
     throw e;
   }
   const receivedAt = email.createdAt ?? event.data.created_at ?? new Date().toISOString();
-  const date = receivedAt.slice(0, 10);
 
   const { data: accountRows } = await admin.from("trading_accounts").select("id, identifier, firm_name").eq("user_id", userId);
   const accounts = (accountRows ?? []) as { id: string; identifier: string | null; firm_name: string }[];
   const parsed = parseFirmEmail(email, accounts.map((a) => a.identifier).filter((i): i is string => !!i));
+  // Past receipts forwarded by hand keep the date of the original email.
+  const original = parsed.kind !== "gmail_confirmation" ? parsed.originalDate : null;
+  const date = original && original <= receivedAt.slice(0, 10) ? original : receivedAt.slice(0, 10);
 
   const log = {
     received_at: receivedAt,

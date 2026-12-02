@@ -93,7 +93,7 @@ export function Forwarding({ available, address, emails, firmDomains }: Forwardi
                 {confirmation ? <>: <strong className="text-fg">{confirmation.note!.replace("Gmail confirmation code ", "")}</strong></> : " (refresh this page)"}. Enter it in Gmail and click <strong className="text-fg">Verify</strong>.
               </li>
               <li>
-                Back in Gmail’s search bar, paste this filter, click <strong className="text-fg">Create filter</strong>, tick <strong className="text-fg">Forward it to</strong> your FundedHQ address, and tick <strong className="text-fg">Also apply filter to matching conversations</strong> to send your past receipts too:
+                Back in Gmail’s search bar, paste this filter, click <strong className="text-fg">Create filter</strong>, tick <strong className="text-fg">Forward it to</strong> your FundedHQ address:
                 <div className="mt-1 flex flex-wrap items-start gap-2">
                   <code className="max-w-full break-all rounded bg-bg-2 px-2 py-1 text-[12px]">{filter}</code>
                   <Button variant="secondary" size="sm" onClick={() => copy("filter", filter)}><Copy /> {copied === "filter" ? "Copied" : "Copy"}</Button>
@@ -101,7 +101,7 @@ export function Forwarding({ available, address, emails, firmDomains }: Forwardi
               </li>
               <li>Payout emails from payment services (such as Rise or Deel) can be forwarded by hand; FundedHQ finds the firm’s name in the email.</li>
             </ol>
-            <p className="text-[11px] text-subtle">Gmail’s “apply to matching conversations” may not forward older emails; forward any missing receipts by hand to the same address.</p>
+            <p className="text-[11px] text-subtle">Gmail only forwards new emails this way. To add past fees and payouts, open each old receipt or payout email and forward it by hand to the same address; FundedHQ uses the original date when it can see it.</p>
           </>
         )}
 

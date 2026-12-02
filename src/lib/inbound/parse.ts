@@ -50,7 +50,26 @@ export type ParsedEmail =
       reason: string | null;
       /** An account identifier from the trader's list that appears in the email. */
       accountIdentifier: string | null;
+      /** For a manually forwarded email, the date of the original (YYYY-MM-DD). */
+      originalDate: string | null;
     };
+
+/**
+ * The original email's date from the header block Gmail and others add when
+ * forwarding by hand ("Date: Mon, Mar 3, 2025 at 9:14 AM"). Null when absent or unreadable.
+ */
+export function forwardedDate(text: string): string | null {
+  if (!/forwarded message|begin forwarded message|original message/i.test(text)) return null;
+  const m = /^\s*>?\s*(?:date|sent):\s*(.+)$/im.exec(text);
+  if (!m) return null;
+  const raw = m[1]!.replace(/\s+at\s+/i, " ").replace(/\s*\(.*?\)\s*$/, "").trim();
+  const t = Date.parse(raw);
+  if (Number.isNaN(t)) return null;
+  const d = new Date(t);
+  // Local calendar date as written, without shifting to UTC.
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return iso >= "2015-01-01" ? iso : null;
+}
 
 /** Plain text from an HTML body: drops styles/scripts and tags, decodes common entities. */
 export function htmlToText(html: string): string {
@@ -147,7 +166,7 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
     quotedSenderDomains(text).map(firmFromDomain).find((f): f is string => f !== null) ??
     firmFromText(all);
 
-  const base = { firm, senderDomain, category: null as ExpenseCategory | null, amount: null as Cents | null, accountIdentifier: null as string | null };
+  const base = { firm, senderDomain, category: null as ExpenseCategory | null, amount: null as Cents | null, accountIdentifier: null as string | null, originalDate: forwardedDate(text) };
   const lower = all.toLowerCase();
   base.accountIdentifier = accountIdentifiers.find((id) => id.length >= 4 && lower.includes(id.toLowerCase())) ?? null;
 
