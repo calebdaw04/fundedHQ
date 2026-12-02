@@ -199,14 +199,14 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "Alpha Funded 50K evaluation",
       identifier: "ALF-50K-EV-05",
       firm: "Alpha Funded",
-      plan: "One Step Flex 50K",
+      plan: "Futures Flex 50K",
       type: "evaluation",
       platform: "Not set",
       purchaseDate: addDays(today, -9),
       activationDate: null,
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: fixedSeries(today, [35_000, -42_000, 28_000, 51_000, -18_000]), payouts: [] },
-      // One Step Flex 50K per Alpha Funded's help center (checked 2026-12-01): 5% EOD max loss
+      // Futures Flex 50K per Alpha Funded's help center (checked 2026-12-01): 5% EOD max loss
       // locking at the starting balance, 3% daily loss limit, and reaching it is a hard breach.
       drawdownRules: { ...trailing(250_000, 5_000_000, 150_000), dailyLossHardBreach: true },
       payoutRules: null,

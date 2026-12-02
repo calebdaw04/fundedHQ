@@ -41,7 +41,7 @@ export const FIRM_SPLITS: FirmSplits[] = [
   {
     firm: "Alpha Funded",
     plans: [
-      { plan: "Futures Instant Flex / Instant Zero / One Step Flex", schedule: flat(9_000) },
+      { plan: "Futures Flex / Futures Daily / Instant Flex / Instant Zero", schedule: flat(9_000) },
       { plan: "Futures Live program", schedule: flat(8_000) },
     ],
     defaultPlan: 0,

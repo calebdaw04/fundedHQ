@@ -253,26 +253,28 @@ export const FIRMS = [
     website: "https://alphafunded.com",
     plans: [
       {
-        plan: "One Step Flex",
+        plan: "Futures Flex",
         type: "evaluation",
         source: "https://faq.alphafunded.com/en/articles/15366088-futures-one-step-flex-program",
         rows: sizes([50_000, 100_000, 150_000], (i, size) => ({
           profitTarget: size * 0.06,
           minDays: 0,
+          position: size === 50_000 ? "4 minis / 40 micros" : undefined,
           drawdown: { method: "eod_trailing", maxDrawdown: size * 0.05, stopsAtStartPlus: 0, dailyLoss: size * 0.03, dailyLossHard: true },
         })),
       },
       {
-        plan: "One Step Flex",
+        plan: "Futures Flex",
         type: "sim_funded",
         source: "https://faq.alphafunded.com/en/articles/15366088-futures-one-step-flex-program",
         rows: sizes([50_000, 100_000, 150_000], (i, size) => ({
           drawdown: { method: "eod_trailing", maxDrawdown: size * 0.05, stopsAtStartPlus: 0, dailyLoss: size * 0.03, dailyLossHard: true },
-          payout: { splitBps: 9_000, winningDays: 5, minWinningDay: size * 0.005, consistency: "none" },
+          position: size === 50_000 ? "4 minis / 40 micros" : undefined,
+          payout: { splitBps: 9_000, winningDays: 5, minWinningDay: size * 0.005, maxPayout: size === 50_000 ? 2_500 : undefined, consistency: "none" },
         })),
       },
       {
-        plan: "One Step Daily",
+        plan: "Futures Daily",
         type: "evaluation",
         source: "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program",
         rows: sizes([50_000, 100_000, 150_000], (i) => ({
@@ -281,7 +283,7 @@ export const FIRMS = [
         })),
       },
       {
-        plan: "One Step Daily",
+        plan: "Futures Daily",
         type: "sim_funded",
         source: "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program",
         rows: sizes([50_000, 100_000, 150_000], (i) => ({

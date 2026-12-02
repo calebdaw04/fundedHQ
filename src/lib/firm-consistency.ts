@@ -280,18 +280,19 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
     checkedOn: "2026-12-01",
     plans: [
       {
-        plan: "One Step Flex",
-        match: ["one step flex", "flex"],
+        plan: "Futures Flex",
+        match: ["futures flex", "one step flex", "flex"],
         evaluation: pct(50),
         funded: none,
-        source: { label: "Alpha Funded help: One Step Flex", url: "https://faq.alphafunded.com/en/articles/15366088-futures-one-step-flex-program" },
+        note: "Futures Flex 50K (Alpha Funded's futures site): $3,000 target, $1,500 daily loss limit, $2,500 max loss, 50% consistency, 90% split, 4 minis / 40 micros, $2,500 max withdrawal.",
+        source: { label: "Alpha Funded help: Futures Flex", url: "https://faq.alphafunded.com/en/articles/15366088-futures-one-step-flex-program" },
       },
       {
-        plan: "One Step Daily",
-        match: ["one step daily", "daily"],
+        plan: "Futures Daily",
+        match: ["futures daily", "one step daily", "daily"],
         evaluation: pct(50),
         funded: none,
-        source: { label: "Alpha Funded help: One Step Daily", url: "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program" },
+        source: { label: "Alpha Funded help: Futures Daily", url: "https://faq.alphafunded.com/en/articles/17446916-futures-one-step-daily-program" },
       },
       {
         plan: "Instant Flex",
