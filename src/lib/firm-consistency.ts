@@ -253,7 +253,7 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
       {
         plan: "LucidFlex",
         match: ["flex"],
-        evaluation: { kind: "limit", bps: 4_000, basis: "period_profit", options: [{ bps: 4_000, label: "40% (standard)" }, { bps: 5_000, label: "50% (with the consistency add-on)" }] },
+        evaluation: pct(40),
         funded: none,
         note: "40% to move from evaluation to funded (50% with the paid add-on). None once funded.",
         source: { label: "Lucid help center: LucidFlex consistency", url: "https://intercom.help/lucid-trading/en/articles/12945805-lucidflex-consistency-percentage" },

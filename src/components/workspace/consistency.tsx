@@ -79,6 +79,9 @@ function ConsistencyPanel({
   const defaults: ConsistencyRuleSet = baseRule ?? { maxLargestDayBps: 10_000, period: stage === "evaluation" ? "all_time" : "since_last_payout", qualifyingDayMinimum: 0 };
 
   const [threshold, setThreshold] = React.useState("");
+  const [customLimit, setCustomLimit] = React.useState(false);
+  // Firms that sell a choice of limits (for now Tradeify Select: 40%, or 50% with the add-on).
+  const limitOptions = !noRuleAtStage && publishedLimit?.options ? publishedLimit.options : null;
   const [period, setPeriod] = React.useState<ConsistencyRuleSet["period"] | "">("");
   const [minDay, setMinDay] = React.useState("");
   const [hypo, setHypo] = React.useState("");
@@ -118,9 +121,31 @@ function ConsistencyPanel({
               {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.nickname} ({TYPE_SHORT[a.account.type]})</option>)}
             </Select>
           </Field>
-          <Field label="Firm’s limit (%)" hint={limitSource ? `${limitSource}. Type to try another %` : noRuleAtStage ? "No consistency rule at this stage" : "Not known for this account. Type your firm’s %"}>
-            <Input inputMode="decimal" placeholder={baseRule ? String(baseRule.maxLargestDayBps / 100) : "e.g. 40"} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
-          </Field>
+          {limitOptions ? (
+            <Field label="Firm’s limit" hint={`${firmRules?.firm} lets you choose this when you buy the account`}>
+              <Select
+                aria-label="Firm’s limit"
+                value={customLimit ? "custom" : String(rule.maxLargestDayBps)}
+                onChange={(e) => {
+                  if (e.target.value === "custom") {
+                    setCustomLimit(true);
+                    setThreshold("");
+                  } else {
+                    setCustomLimit(false);
+                    setThreshold(String(Number(e.target.value) / 100));
+                  }
+                }}
+              >
+                {limitOptions.map((o) => <option key={o.bps} value={String(o.bps)}>{o.label}</option>)}
+                <option value="custom">Another %…</option>
+              </Select>
+              {customLimit ? <Input inputMode="decimal" aria-label="Firm’s limit (%)" placeholder="e.g. 45" value={threshold} onChange={(e) => setThreshold(e.target.value)} /> : null}
+            </Field>
+          ) : (
+            <Field label="Firm’s limit (%)" hint={limitSource ? `${limitSource}. Type to try another %` : noRuleAtStage ? "No consistency rule at this stage" : "Not known for this account. Type your firm’s %"}>
+              <Input inputMode="decimal" placeholder={baseRule ? String(baseRule.maxLargestDayBps / 100) : "e.g. 40"} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+            </Field>
+          )}
           <Field label="Calculation period">
             <Select value={period || defaults.period} onChange={(e) => setPeriod(e.target.value as ConsistencyRuleSet["period"])}>
               <option value="since_last_payout">Since last payout</option>

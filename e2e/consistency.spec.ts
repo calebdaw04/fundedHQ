@@ -9,6 +9,9 @@ test.describe("consistency uses each firm's published rule (demo)", () => {
     await expect(page.getByText("Tradeify’s published rule")).toBeVisible();
     await expect(page.getByText("40% of total profit").first()).toBeVisible();
     await expect(page.getByText(/30%/)).toHaveCount(0);
+    const limit = page.getByRole("combobox", { name: "Firm’s limit" });
+    await limit.selectOption({ label: "50% (with the consistency add-on)" });
+    await expect(page.getByText("50%", { exact: true }).first()).toBeVisible();
   });
 });
 
@@ -20,8 +23,8 @@ test.describe("consistency in My Accounts (demo)", () => {
     await dialog.getByLabel("Prop firm").selectOption("Apex Trader Funding");
     await dialog.getByLabel(/^Plan/).fill("EOD 50K");
     await expect(dialog.getByText(/Apex Trader Funding .* evaluations have no consistency rule/)).toBeVisible();
-    await dialog.getByLabel("Prop firm").selectOption("Lucid Trading");
-    await dialog.getByLabel(/^Plan/).fill("LucidFlex 50K");
+    await dialog.getByLabel("Prop firm").selectOption("Tradeify");
+    await dialog.getByLabel(/^Plan/).fill("Select 50K");
     const limit = dialog.getByRole("combobox", { name: "Consistency limit" });
     await expect(limit.locator("option", { hasText: "40% (standard) of total profit" })).toHaveCount(1);
     await expect(limit.locator("option", { hasText: "50% (with the consistency add-on) of total profit" })).toHaveCount(1);

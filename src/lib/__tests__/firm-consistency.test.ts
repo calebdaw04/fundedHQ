@@ -45,12 +45,14 @@ describe("published firm consistency rules", () => {
     expect(publishedFundedConsistency("Unknown Firm", "50K")).toBeNull();
   });
 
-  it("offers Lucid Flex's 40% and 50% add-on as choices", () => {
-    const flex = guessConsistencyPlan(consistencyForFirm("Lucid Trading")!, "LucidFlex 50K")!;
-    const choices = consistencyChoices(flex, "evaluation")!;
-    expect(choices.map((c) => c.value === "none" ? "none" : c.value.maxLargestDayBps)).toEqual([4_000, 5_000]);
+  it("offers Tradeify Select's 40% and 50% add-on as choices", () => {
+    const select = guessConsistencyPlan(consistencyForFirm("Tradeify")!, "Select 50K")!;
+    const choices = consistencyChoices(select, "evaluation")!;
+    expect(choices.map((c) => (c.value === "none" ? "none" : c.value.maxLargestDayBps))).toEqual([4_000, 5_000]);
     expect(choices[1]!.label).toMatch(/add-on/);
-    expect(consistencyChoices(flex, "funded")).toEqual([{ id: "none", label: "No consistency rule", value: "none" }]);
+    expect(consistencyChoices(select, "funded")).toEqual([{ id: "none", label: "No consistency rule", value: "none" }]);
+    const flex = guessConsistencyPlan(consistencyForFirm("Lucid Trading")!, "LucidFlex 50K")!;
+    expect(consistencyChoices(flex, "evaluation")!.length).toBe(1);
   });
 
   it("says Apex evaluations have no rule and keeps Topstep's profit-target basis", () => {
