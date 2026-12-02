@@ -46,3 +46,26 @@ test.describe("security and operations", () => {
     expect(violations).toEqual([]);
   });
 });
+
+test.describe("layout on small screens", () => {
+  for (const path of ["/demo", "/demo/accounts", "/demo/expenses", "/demo/calendar", "/demo/analytics", "/demo/rules", "/demo/payouts", "/demo/risk"]) {
+    test(`${path} doesn't scroll sideways`, async ({ page }) => {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const overflow = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const wide: string[] = [];
+        if (document.documentElement.scrollWidth > width + 1) {
+          for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
+            const r = el.getBoundingClientRect();
+            if (r.right > width + 1 && el.closest("[class*='overflow-x-auto']") === null) {
+              wide.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} right=${Math.round(r.right)}`);
+            }
+          }
+        }
+        return { width, scrollWidth: document.documentElement.scrollWidth, wide: wide.slice(0, 8) };
+      });
+      expect(overflow.scrollWidth, JSON.stringify(overflow, null, 2)).toBeLessThanOrEqual(overflow.width + 1);
+    });
+  }
+});
