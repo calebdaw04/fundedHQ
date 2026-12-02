@@ -18,8 +18,8 @@ import { Kpi, PageHeader } from "@/components/app/page-header";
 import { cn, shortDate } from "@/lib/utils";
 
 const STATUS_TEXT: Record<ConsistencyResult["status"], string> = {
-  within: "Within limit",
-  exceeds: "Above limit",
+  within: "Within the limit",
+  exceeds: "Over the limit",
   no_net_profit: "No net profit yet",
   no_profitable_days: "No qualifying day yet",
 };
@@ -136,16 +136,38 @@ function ConsistencyPanel({
             </Field>
             {hypo.trim() && hypoCents === null ? <p className="text-sm text-loss">Enter a dollar amount.</p> : null}
             {hypoResult ? (
-              <dl className="grid grid-cols-2 gap-3 text-sm" aria-live="polite">
-                <div><dt className="text-[11px] text-subtle">Consistency would be</dt><dd className="num font-medium">{hypoResult.percentageBps === null ? "n/a" : formatBps(hypoResult.percentageBps)}</dd></div>
-                <div><dt className="text-[11px] text-subtle">Status</dt><dd className="font-medium">{STATUS_TEXT[hypoResult.status]}</dd></div>
-                <div><dt className="text-[11px] text-subtle">Net profit</dt><dd className="num font-medium">{formatCents(hypoResult.netProfit)}</dd></div>
-                <div><dt className="text-[11px] text-subtle">Largest day</dt><dd className="num font-medium">{formatCents(hypoResult.largestDay)}</dd></div>
-              </dl>
-            ) : null}
+              <div className="space-y-3" aria-live="polite">
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <div><dt className="text-[11px] text-subtle">Consistency would be</dt><dd className="num font-medium">{hypoResult.percentageBps === null ? "n/a" : formatBps(hypoResult.percentageBps)}</dd></div>
+                  <div><dt className="text-[11px] text-subtle">Firm’s limit</dt><dd className="num font-medium">{formatBps(hypoResult.thresholdBps, 0)}</dd></div>
+                  <div><dt className="text-[11px] text-subtle">Net profit</dt><dd className="num font-medium">{formatCents(hypoResult.netProfit)}</dd></div>
+                  <div><dt className="text-[11px] text-subtle">Largest day</dt><dd className="num font-medium">{formatCents(hypoResult.largestDay)}</dd></div>
+                </dl>
+                <p className={cn("rounded-md border px-3 py-2 text-sm", hypoResult.status === "within" ? "border-accent/30 bg-accent/10 text-fg" : hypoResult.status === "exceeds" ? "border-warn/30 bg-warn/10 text-fg" : "border-line text-muted")}>
+                  <span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-subtle">Type a result for today to see how it would change your consistency. The firm’s limit is the most your single best day may be, as a share of your total net profit for the period.</p>
+            )}
           </CardBody>
         </Card>
       </div>
     </div>
   );
+}
+
+/** Plain-language reading of a consistency result, e.g. for the hypothetical day. */
+function hypoExplanation(r: ConsistencyResult): string {
+  const limit = formatBps(r.thresholdBps, 0);
+  switch (r.status) {
+    case "within":
+      return `Your best day (${formatCents(r.largestDay)}) would be ${r.percentageBps === null ? "" : formatBps(r.percentageBps)} of your net profit, which is at or under the ${limit} limit.`;
+    case "exceeds":
+      return `Your best day (${formatCents(r.largestDay)}) would be ${r.percentageBps === null ? "" : formatBps(r.percentageBps)} of your net profit, more than the ${limit} limit. You’d need about ${formatCents(r.additionalProfitNeeded)} more net profit (without a bigger best day) to get back under it.`;
+    case "no_net_profit":
+      return `Net profit for the period would be zero or negative, so there’s no percentage yet. About ${formatCents(r.additionalProfitNeeded)} more net profit would put your best day within the ${limit} limit.`;
+    default:
+      return "There’d be no profitable day that counts toward the rule yet.";
+  }
 }

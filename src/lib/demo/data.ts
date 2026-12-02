@@ -124,7 +124,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       feesPaid: 25_200,
     }),
     account(today, {
-      nickname: "Tradeify 100K eval",
+      nickname: "Tradeify 100K evaluation",
       identifier: "TDY-100K-EV-2207",
       firm: "Tradeify",
       plan: "100K",
@@ -193,7 +193,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       feesPaid: 19_900,
     }),
     account(today, {
-      nickname: "Alpha Funded 50K eval",
+      nickname: "Alpha Funded 50K evaluation",
       identifier: "ALF-50K-EV-05",
       firm: "Alpha Funded",
       plan: "50K",
@@ -212,7 +212,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       feesPaid: 15_900,
     }),
     account(today, {
-      nickname: "TPT 50K eval",
+      nickname: "TPT 50K evaluation",
       identifier: "TPT-50K-EV-09",
       firm: "Take Profit Trader",
       plan: "50K",
@@ -237,7 +237,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
 export function createDemoExpenses(today: IsoDate, accounts: readonly Account[]): Expense[] {
   const fees: Expense[] = accounts
     .filter((a) => a.feesPaid > 0)
-    .map((a) => ({ id: newId(), date: a.purchaseDate, category: "evaluation_fee", description: `${a.nickname} evaluation`, amount: a.feesPaid, accountId: a.id }));
+    .map((a) => ({ id: newId(), date: a.purchaseDate, category: "evaluation_fee", description: a.nickname.endsWith(" evaluation") ? a.nickname : `${a.nickname} evaluation`, amount: a.feesPaid, accountId: a.id }));
   const monthly = (daysAgo: number): Expense[] => [
     { id: newId(), date: addDays(today, -daysAgo), category: "platform_subscription", description: "Charting platform (monthly)", amount: 9_900, accountId: null },
     { id: newId(), date: addDays(today, -daysAgo), category: "market_data", description: "CME bundle (monthly)", amount: 3_900, accountId: null },

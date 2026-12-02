@@ -222,7 +222,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
           {firmChoice === OTHER_FIRM ? (
             <Field label="Firm name"><Input name="otherFirm" required placeholder="Type the firm’s name" defaultValue={account && !firmOptions.includes(account.firm) ? account.firm : ""} /></Field>
           ) : null}
-          <Field label="Nickname"><Input name="nickname" required placeholder="e.g. Eval A" defaultValue={account?.nickname} /></Field>
+          <Field label="Nickname"><Input name="nickname" required placeholder="e.g. Evaluation A" defaultValue={account?.nickname} /></Field>
           <Field label="Account identifier" hint={editing ? undefined : "Numbered automatically when adding several"}><Input name="identifier" placeholder="Optional" defaultValue={account?.identifier} /></Field>
           <Field label="Account type">
             <Select name="type" value={type} onChange={(e) => { setType(e.target.value as AccountType); if (applied && applied.accountType !== e.target.value) setTemplateId(null); }}>

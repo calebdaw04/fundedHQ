@@ -81,6 +81,6 @@ export function LiveWorkspaceProvider({
     [],
   );
 
-  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, ruleTemplates, canEditRules, entitlements, notifications, notificationPrefs, emailAvailable, basePath: "/app", actions };
+  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, ruleTemplates, canEditRules, warningLevels, entitlements, notifications, notificationPrefs, emailAvailable, basePath: "/app", actions };
   return <WorkspaceProvider value={value}>{children}</WorkspaceProvider>;
 }

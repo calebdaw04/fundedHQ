@@ -4,7 +4,6 @@ import * as React from "react";
 import { useWorkspace } from "@/lib/workspace/context";
 import {
   computeDrawdown,
-  DEFAULT_WARNING_LEVELS,
   formatBps,
   formatCents,
   INSTRUMENTS,
@@ -24,9 +23,9 @@ import { TYPE_SHORT } from "@/lib/demo/model";
 const METHOD_LABEL = { static: "Static", eod_trailing: "EOD trailing", intraday_trailing: "Intraday trailing" } as const;
 
 export function RiskView() {
-  const { ready, derived, today, mode } = useWorkspace();
-  const [caution, setCaution] = React.useState(String(DEFAULT_WARNING_LEVELS.cautionAtOrBelowBps / 100));
-  const [high, setHigh] = React.useState(String(DEFAULT_WARNING_LEVELS.highRiskBelowBps / 100));
+  const { ready, derived, today, mode, warningLevels: saved } = useWorkspace();
+  const [caution, setCaution] = React.useState(String(saved.cautionAtOrBelowBps / 100));
+  const [high, setHigh] = React.useState(String(saved.highRiskBelowBps / 100));
 
   const levels: WarningLevels | null = React.useMemo(() => {
     const c = Math.round(Number(caution) * 100);
@@ -39,7 +38,7 @@ export function RiskView() {
     () =>
       derived
         .filter((d) => !d.account.archived && !d.breached)
-        .map((d) => ({ d, dd: computeDrawdown(d.account.ledger, d.account.drawdownRules, { today, warningLevels: levels ?? DEFAULT_WARNING_LEVELS }) }))
+        .map((d) => ({ d, dd: computeDrawdown(d.account.ledger, d.account.drawdownRules, { today, warningLevels: levels ?? saved }) }))
         .sort((a, b) => a.dd.remainingShareBps - b.dd.remainingShareBps),
     [derived, today, levels],
   );
@@ -61,6 +60,7 @@ export function RiskView() {
               ? `Healthy above ${formatBps(levels.cautionAtOrBelowBps, 0)} · caution ${formatBps(levels.highRiskBelowBps, 0)}–${formatBps(levels.cautionAtOrBelowBps, 0)} · high risk below ${formatBps(levels.highRiskBelowBps, 0)} · potential breach at the threshold`
               : "High risk must be above 0% and no higher than caution, which can be at most 100%. Using defaults."}
           </p>
+          <WarningLevelsExplainer levels={levels ?? saved} />
         </CardBody>
       </Card>
 
@@ -170,5 +170,32 @@ function PositionRiskCalculator({ accounts }: { accounts: { id: string; name: st
         </div>
       </CardBody>
     </Card>
+  );
+}
+
+/** Explains the warning levels with a worked example on a $2,000 loss allowance. */
+function WarningLevelsExplainer({ levels }: { levels: WarningLevels }) {
+  const allowance = 200_000;
+  const caution = Math.round((allowance * levels.cautionAtOrBelowBps) / 10_000);
+  const high = Math.round((allowance * levels.highRiskBelowBps) / 10_000);
+  return (
+    <details className="w-full rounded-md border border-line px-3 py-2 text-sm text-muted">
+      <summary className="cursor-pointer text-fg">How warning levels work</summary>
+      <div className="mt-2 space-y-2">
+        <p>
+          Every account has a <span className="text-fg">loss allowance</span>: how far the balance can fall before it hits the firm’s failure threshold.
+          The warning levels look at <span className="text-fg">how much of that allowance you have left</span>, as a percentage, and colour the account’s status.
+          They’re your own early warnings. They don’t change the firm’s rules.
+        </p>
+        <p>Example: an account with a {formatCents(allowance, { whole: true })} maximum drawdown and the levels above.</p>
+        <ul className="space-y-1 pl-4">
+          <li className="list-disc"><span className="text-accent">Healthy</span>: more than {formatCents(caution, { whole: true })} of room left (above {formatBps(levels.cautionAtOrBelowBps, 0)}).</li>
+          <li className="list-disc"><span className="text-warn">Caution</span>: {formatCents(high, { whole: true })} to {formatCents(caution, { whole: true })} left ({formatBps(levels.highRiskBelowBps, 0)}–{formatBps(levels.cautionAtOrBelowBps, 0)}).</li>
+          <li className="list-disc"><span className="text-loss">High risk</span>: less than {formatCents(high, { whole: true })} left (below {formatBps(levels.highRiskBelowBps, 0)}).</li>
+          <li className="list-disc"><span className="text-loss">Potential breach</span>: nothing left; the balance is at or below the threshold.</li>
+        </ul>
+        <p>The same levels apply to the daily loss limit: how much of today’s limit you still have. Changes here are just for this page; to keep them, set them in Settings.</p>
+      </div>
+    </details>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { Cents, IsoDate } from "@/lib/engine";
+import type { Cents, IsoDate, WarningLevels } from "@/lib/engine";
 import type { Account, DerivedAccount, Expense } from "@/lib/demo/model";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ExpenseInput } from "@/lib/validation/expense";
@@ -52,6 +52,8 @@ export interface Workspace {
   entitlements: Entitlements;
   /** True for admins, who can open the rule editor. */
   canEditRules: boolean;
+  /** The user's saved warning levels (Settings); defaults in the demo. */
+  warningLevels: WarningLevels;
   /** "/demo" or "/app": prefix for links between screens. */
   basePath: string;
   actions: WorkspaceActions;

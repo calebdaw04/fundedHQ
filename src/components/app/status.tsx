@@ -33,7 +33,7 @@ export function AccountStatusBadge({ status }: { status: DisplayStatus }) {
   return <Badge tone={tone}>{STATUS_LABEL[status]}</Badge>;
 }
 
-/** Eval / Funded / Live, shown next to account names everywhere. */
+/** Evaluation / Funded / Live, shown next to account names everywhere. */
 export function AccountTypeBadge({ type }: { type: AccountType }) {
   const tone = ({ evaluation: "info", sim_funded: "neutral", live_funded: "accent" } as const)[type];
   return (

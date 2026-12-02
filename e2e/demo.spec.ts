@@ -15,10 +15,10 @@ test.describe("demo workspace", () => {
     await page.getByRole("button", { name: "Add accounts" }).first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Prop firm").selectOption("Topstep");
-    await dialog.getByLabel("Nickname").fill("Bulk eval");
+    await dialog.getByLabel("Nickname").fill("Bulk evaluation");
     await dialog.getByLabel("Number of identical accounts").fill("3");
     await dialog.getByRole("button", { name: "Add accounts" }).click();
-    await expect(page.getByText(/Bulk eval #3/)).toBeVisible();
+    await expect(page.getByText(/Bulk evaluation #3/)).toBeVisible();
   });
 
   test("payout scenario calculator reacts to the amount", async ({ page }) => {
@@ -56,11 +56,11 @@ test.describe("demo workspace", () => {
 
   test("breached accounts are hidden from the dashboard but kept in My Accounts", async ({ page }) => {
     await page.goto("/demo");
-    await expect(page.getByText("TPT 50K eval")).toHaveCount(0);
+    await expect(page.getByText("TPT 50K evaluation")).toHaveCount(0);
     await page.goto("/demo/accounts");
-    await expect(page.getByText("TPT 50K eval")).toHaveCount(0);
+    await expect(page.getByText("TPT 50K evaluation")).toHaveCount(0);
     await page.getByLabel(/Show breached/).check();
-    await expect(page.getByText("TPT 50K eval")).toBeVisible();
+    await expect(page.getByText("TPT 50K evaluation")).toBeVisible();
   });
 
   test("My Funded Futures offers only evaluation and funded account types", async ({ page }) => {

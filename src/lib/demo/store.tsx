@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { compareDates, type Cents, type DayRecord, type IsoDate } from "@/lib/engine";
+import { compareDates, DEFAULT_WARNING_LEVELS, type Cents, type DayRecord, type IsoDate } from "@/lib/engine";
 import { localToday } from "@/lib/utils";
 import { createDemoAccounts, createDemoExpenses, newId } from "./data";
 import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense } from "./model";
@@ -290,6 +290,7 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
     emailAvailable: false,
     entitlements: ALL_ACCESS,
     canEditRules: false,
+    warningLevels: DEFAULT_WARNING_LEVELS,
     basePath,
     actions,
   };

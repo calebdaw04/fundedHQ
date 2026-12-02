@@ -91,9 +91,9 @@ export function feesByAccount(expenses: readonly Expense[], accountIds: Readonly
   return out;
 }
 
-/** Short labels for compact lists. */
+/** Labels shown next to account names. */
 export const TYPE_SHORT: Record<AccountType, string> = {
-  evaluation: "Eval",
+  evaluation: "Evaluation",
   sim_funded: "Funded",
   live_funded: "Live",
 };
