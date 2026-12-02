@@ -24,7 +24,7 @@ export function SettingsForms({ email, displayName, cautionPct, highRiskPct, tim
   const [profileState, saveProfile, savingProfile] = React.useActionState(updateProfileAction, null);
   const [deleteState, deleteAccount, deleting] = React.useActionState(deleteUserAction, null);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader><CardTitle>Profile</CardTitle></CardHeader>
         <CardBody>

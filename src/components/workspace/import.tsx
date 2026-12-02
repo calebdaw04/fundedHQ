@@ -132,7 +132,7 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
       ) : (
         <Card>
           <CardHeader><CardTitle>1. Choose the account and file</CardTitle></CardHeader>
-          <CardBody className="grid gap-4 md:grid-cols-3">
+          <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Field label="Account">
               <Select value={accountId} onChange={(e) => { setAccountId(e.target.value); setResult(null); }} required>
                 <option value="">Choose an account…</option>
@@ -178,7 +178,7 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
             <span className="text-xs text-subtle">{file.csv.rows.length.toLocaleString()} rows · {file.csv.headers.length} columns</span>
           </CardHeader>
           <CardBody className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Field label="Each row is">
                 <Select value={mapping.kind} onChange={(e) => setMapping({ ...mapping, kind: e.target.value as ColumnMapping["kind"] })}>
                   <option value="daily">One day’s P&amp;L</option>

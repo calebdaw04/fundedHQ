@@ -168,7 +168,7 @@ function DayDetail({ cell }: { cell: CalendarCell }) {
         <CardTitle>{new Date(`${cell.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</CardTitle>
         {d ? <Pnl cents={d.pnl} /> : null}
       </CardHeader>
-      <CardBody className="grid gap-6 md:grid-cols-2">
+      <CardBody className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div>
           <h3 className="mb-2 text-xs font-medium text-subtle">Accounts</h3>
           {d ? (

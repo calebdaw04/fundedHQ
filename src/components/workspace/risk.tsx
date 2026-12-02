@@ -135,7 +135,7 @@ function PositionRiskCalculator({ accounts }: { accounts: { id: string; name: st
   return (
     <Card>
       <CardHeader><CardTitle>Position risk calculator</CardTitle><span className="text-xs text-subtle">Estimate · not a recommendation</span></CardHeader>
-      <CardBody className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <CardBody className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Instrument">
             <Select value={symbol} onChange={(e) => setSymbol(e.target.value as InstrumentSymbol)}>

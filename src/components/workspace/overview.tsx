@@ -114,7 +114,7 @@ export function OverviewView() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader><CardTitle>Daily P&amp;L</CardTitle><span className="text-xs text-subtle">All active accounts combined</span></CardHeader>
               <CardBody><DailyPnlChart data={m.daily} /></CardBody>
@@ -134,7 +134,7 @@ export function OverviewView() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card>
               <CardHeader><CardTitle>Upcoming payout dates</CardTitle><span className="text-xs text-subtle">Earliest estimates</span></CardHeader>
               <ul className="divide-y divide-line">

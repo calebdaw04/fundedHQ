@@ -188,7 +188,7 @@ function ScenarioCalculator() {
   return (
     <Card>
       <CardHeader><CardTitle>Payout scenario calculator</CardTitle><span className="text-xs text-subtle">Hypothetical · not saved</span></CardHeader>
-      <CardBody className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <CardBody className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="grid gap-3">
           <Field label="Account">
             <Select value={d?.account.id ?? ""} onChange={(e) => setId(e.target.value)}>

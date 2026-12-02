@@ -99,7 +99,7 @@ export function AnalyticsView() {
             </p>
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>Cumulative P&amp;L</CardTitle><span className="text-xs text-subtle">Simulated</span></CardHeader>
               <CardBody><CumulativeChart data={data.cumulative} height={220} /></CardBody>
@@ -110,7 +110,7 @@ export function AnalyticsView() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>By weekday</CardTitle></CardHeader>
               <CardBody><PeriodBars rows={s.byWeekday} /></CardBody>
