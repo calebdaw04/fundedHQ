@@ -12,7 +12,7 @@ test.describe("consistency uses each firm's published rule (demo)", () => {
     await expect(page.getByText(/Best day can be up to \$2,400\.00 at the \$6,000\.00 target/)).toBeVisible();
     const limit = page.getByRole("combobox", { name: "Firm’s limit" });
     await limit.selectOption({ label: "50%" });
-    await expect(page.getByText("50%", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/Best day can be up to \$3,000\.00 at the \$6,000\.00 target/)).toBeVisible();
     // The evaluation box in the firm's rule card offers the same choice and stays in step.
     const evalBox = page.getByRole("combobox", { name: "Evaluation consistency limit" });
     await expect(evalBox).toHaveValue("5000");
