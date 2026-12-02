@@ -10,5 +10,5 @@ test("a Tradovate Performance export is recognised and filled in automatically (
   await page.goto("/demo/import");
   await page.getByLabel("CSV file").setInputFiles({ name: "Performance.csv", mimeType: "text/csv", buffer: Buffer.from(FILE) });
   await expect(page.getByText(/Recognised a Tradovate Performance export/)).toBeVisible();
-  await expect(page.getByText("Choose a column…")).toHaveCount(0);
+  await expect(page.getByText(/Choose the .* column/)).toHaveCount(0);
 });
