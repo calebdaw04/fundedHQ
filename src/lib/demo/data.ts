@@ -57,7 +57,9 @@ const illustrativePayout = (overrides: Partial<PayoutRuleSet> = {}): PayoutRuleS
   requiredWinningDays: 5,
   minWinningDayProfit: 5_000,
   payoutFrequencyDays: "none",
-  consistency: { maxLargestDayBps: 3_000, period: "since_last_payout", qualifyingDayMinimum: 0 },
+  // Real firms' consistency limits differ by plan and change often, so the demo
+  // doesn't make one up: it's left unknown until a verified rule template is applied.
+  consistency: null,
   safetyBuffer: 10_000,
   maxPayoutCount: "none",
   countsResetAfterPayout: true,
@@ -152,7 +154,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: mffDays, payouts: [] },
       drawdownRules: trailing(200_000, 5_000_000, 100_000),
-      payoutRules: illustrativePayout({ ...publishedSplit("My Funded Futures"), payoutFrequencyDays: 14, consistency: { maxLargestDayBps: 4_000, period: "since_last_payout", qualifyingDayMinimum: 0 } }),
+      payoutRules: illustrativePayout({ ...publishedSplit("My Funded Futures"), payoutFrequencyDays: 14 }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 22_800,
@@ -169,7 +171,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 2_500_000,
       ledger: { startingBalance: 2_500_000, days: tptDays, payouts: [] },
       drawdownRules: trailing(150_000, 2_500_000),
-      payoutRules: illustrativePayout({ ...publishedSplit("Take Profit Trader"), requiredWinningDays: "none", requiredTradingDays: "none", consistency: "none", safetyBuffer: 50_000, minPayout: 25_000 }),
+      payoutRules: illustrativePayout({ ...publishedSplit("Take Profit Trader"), requiredWinningDays: "none", requiredTradingDays: "none", safetyBuffer: 50_000, minPayout: 25_000 }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 28_000,

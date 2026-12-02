@@ -46,8 +46,9 @@ function ConsistencyPanel({
   today: string;
 }) {
   const accountRule = d.account.payoutRules?.consistency;
-  const defaults: ConsistencyRuleSet =
-    accountRule && accountRule !== "none" ? accountRule : { maxLargestDayBps: 3_000, period: "since_last_payout", qualifyingDayMinimum: 0 };
+  const savedRule = accountRule && accountRule !== "none" ? accountRule : null;
+  // Only used for the maths when no rule is saved; never shown as the firm's limit.
+  const defaults: ConsistencyRuleSet = savedRule ?? { maxLargestDayBps: 10_000, period: "since_last_payout", qualifyingDayMinimum: 0 };
 
   const [threshold, setThreshold] = React.useState("");
   const [period, setPeriod] = React.useState<ConsistencyRuleSet["period"] | "">("");
@@ -55,6 +56,8 @@ function ConsistencyPanel({
   const [hypo, setHypo] = React.useState("");
 
   const thresholdBps = threshold ? Math.round(Number(threshold) * 100) : defaults.maxLargestDayBps;
+  // A limit is known when the account's rules have one, or the trader typed one in.
+  const limitKnown = savedRule !== null || (threshold.trim() !== "" && Number.isFinite(Number(threshold)) && thresholdBps > 0 && thresholdBps <= 10_000);
   const minCents = minDay ? parseMoneyToCents(minDay) : defaults.qualifyingDayMinimum;
   const ruleError =
     !Number.isInteger(thresholdBps) || thresholdBps <= 0 || thresholdBps > 10_000 ? "Threshold must be between 0.01% and 100%."
@@ -81,8 +84,8 @@ function ConsistencyPanel({
               {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.nickname} ({TYPE_SHORT[a.account.type]})</option>)}
             </Select>
           </Field>
-          <Field label="Threshold (%)" hint={accountRule && accountRule !== "none" ? "From the account’s rules" : "No rule on the account; 30% shown"}>
-            <Input inputMode="decimal" placeholder={String(defaults.maxLargestDayBps / 100)} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+          <Field label="Firm’s limit (%)" hint={savedRule ? "From the account’s rules" : accountRule === "none" ? "This account’s rules have no consistency limit" : "Not saved for this account. Type your firm’s % to check against it"}>
+            <Input inputMode="decimal" placeholder={savedRule ? String(savedRule.maxLargestDayBps / 100) : "e.g. 40"} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
           </Field>
           <Field label="Calculation period">
             <Select value={period || defaults.period} onChange={(e) => setPeriod(e.target.value as ConsistencyRuleSet["period"])}>
@@ -100,11 +103,17 @@ function ConsistencyPanel({
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-5">
         <Kpi label="Largest profitable day" value={<span className="num">{formatCents(result.largestDay)}</span>} sub={result.largestDayDate ? shortDate(result.largestDayDate) : "—"} />
         <Kpi label="Net profit in period" value={<span className={cn("num", result.netProfit < 0 && "text-loss")}>{formatCents(result.netProfit)}</span>} sub={periodStart ? `Since ${shortDate(periodStart)}` : "No days yet"} />
-        <Kpi label="Current consistency" value={<span className="num">{result.percentageBps === null ? "n/a" : formatBps(result.percentageBps)}</span>} sub={<Badge tone={result.status === "within" ? "accent" : result.status === "exceeds" ? "warn" : "neutral"}>{STATUS_TEXT[result.status]}</Badge>} />
-        <Kpi label="Required threshold" value={<span className="num">{formatBps(result.thresholdBps)}</span>} />
-        <Kpi label="Additional net profit needed" value={<span className="num">{formatCents(result.additionalProfitNeeded)}</span>} sub="If the largest day stays the same" />
+        <Kpi label="Current consistency" value={<span className="num">{result.percentageBps === null ? "n/a" : formatBps(result.percentageBps)}</span>} sub={limitKnown ? <Badge tone={result.status === "within" ? "accent" : result.status === "exceeds" ? "warn" : "neutral"}>{STATUS_TEXT[result.status]}</Badge> : <Badge tone="neutral">{accountRule === "none" ? "No limit on this account" : "No limit saved"}</Badge>} />
+        <Kpi label="Firm’s limit" value={<span className="num">{limitKnown ? formatBps(result.thresholdBps) : accountRule === "none" ? "None" : "Not set"}</span>} sub={limitKnown ? (savedRule && !threshold.trim() ? "From the account’s rules" : "Entered above") : "Add it in the account’s payout rules"} />
+        <Kpi label="Additional net profit needed" value={<span className="num">{limitKnown ? formatCents(result.additionalProfitNeeded) : "—"}</span>} sub={limitKnown ? "If the largest day stays the same" : "Needs the firm’s limit"} />
       </div>
-      {result.status === "no_net_profit" ? (
+      {!limitKnown && accountRule !== "none" ? (
+        <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">
+          This account doesn’t have a consistency limit saved, so FundedHQ won’t say whether you’re within it. Consistency limits differ by firm, plan and account type (and many evaluations have none).
+          Edit the account’s payout rules, apply your firm’s rule template, or type the % above from your firm’s rules page.
+        </p>
+      ) : null}
+      {limitKnown && result.status === "no_net_profit" ? (
         <p className="text-sm text-muted">Net profit for the period is zero or negative, so a percentage can’t be calculated. The figure above is how much net profit would be needed for the largest day to sit within the threshold.</p>
       ) : null}
 
@@ -139,12 +148,12 @@ function ConsistencyPanel({
               <div className="space-y-3" aria-live="polite">
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div><dt className="text-[11px] text-subtle">Consistency would be</dt><dd className="num font-medium">{hypoResult.percentageBps === null ? "n/a" : formatBps(hypoResult.percentageBps)}</dd></div>
-                  <div><dt className="text-[11px] text-subtle">Firm’s limit</dt><dd className="num font-medium">{formatBps(hypoResult.thresholdBps, 0)}</dd></div>
+                  <div><dt className="text-[11px] text-subtle">Firm’s limit</dt><dd className="num font-medium">{limitKnown ? formatBps(hypoResult.thresholdBps, 0) : "Not set"}</dd></div>
                   <div><dt className="text-[11px] text-subtle">Net profit</dt><dd className="num font-medium">{formatCents(hypoResult.netProfit)}</dd></div>
                   <div><dt className="text-[11px] text-subtle">Largest day</dt><dd className="num font-medium">{formatCents(hypoResult.largestDay)}</dd></div>
                 </dl>
-                <p className={cn("rounded-md border px-3 py-2 text-sm", hypoResult.status === "within" ? "border-accent/30 bg-accent/10 text-fg" : hypoResult.status === "exceeds" ? "border-warn/30 bg-warn/10 text-fg" : "border-line text-muted")}>
-                  <span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}
+                <p className={cn("rounded-md border px-3 py-2 text-sm", !limitKnown ? "border-line text-muted" : hypoResult.status === "within" ? "border-accent/30 bg-accent/10 text-fg" : hypoResult.status === "exceeds" ? "border-warn/30 bg-warn/10 text-fg" : "border-line text-muted")}>
+                  {limitKnown ? <><span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}</> : "No consistency limit is saved for this account, so there’s nothing to compare against. Type your firm’s limit above to check."}
                 </p>
               </div>
             ) : (
