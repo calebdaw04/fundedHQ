@@ -5,6 +5,7 @@ import { useWorkspace } from "@/lib/workspace/context";
 import { TYPE_SHORT, type DerivedAccount } from "@/lib/demo/model";
 import {
   computeConsistency,
+  addDays,
   consistencyPeriodDays,
   formatBps,
   formatCents,
@@ -111,7 +112,11 @@ function ConsistencyPanel({
   const { days, periodStart } = consistencyPeriodDays(d.account.ledger.days, d.account.ledger.payouts, rule.period);
   const result = computeConsistency(days, rule, periodStart);
   const hypoCents = hypo.trim() ? parseMoneyToCents(hypo) : null;
-  const hypoResult = hypoCents !== null ? hypotheticalConsistency(days, rule, { date: today, netPnl: hypoCents }) : null;
+  // The hypothetical is an extra day: today if nothing is logged for today yet, otherwise
+  // the next trading day, so a result already logged for today is kept, not replaced.
+  const todayLogged = days.some((x) => x.date === today);
+  const hypoDate = todayLogged ? nextWeekday(today) : today;
+  const hypoResult = hypoCents !== null ? hypotheticalConsistency(days, rule, { date: hypoDate, netPnl: hypoCents }) : null;
   const maxAbs = Math.max(1, ...result.days.map((x) => Math.abs(x.netPnl)));
   const target = d.account.profitTarget;
   const targetCheck = targetBased && target && target > 0 ? profitTargetConsistency(result.largestDay, target, rule.maxLargestDayBps) : null;
@@ -214,7 +219,7 @@ function ConsistencyPanel({
         <Card>
           <CardHeader><CardTitle>Hypothetical day</CardTitle><span className="text-xs text-subtle">Illustration only</span></CardHeader>
           <CardBody className="space-y-4">
-            <Field label={`Net P&L for ${shortDate(today)} ($)`} hint="Negative for a loss. Replaces today if already logged.">
+            <Field label={`Net P&L for ${shortDate(hypoDate)} ($)`} hint={todayLogged ? `Your next trading day. Today’s logged ${formatCents(days.find((x) => x.date === today)!.netPnl)} stays in. Negative for a loss.` : "Negative for a loss."}>
               <Input inputMode="decimal" placeholder="e.g. 400" value={hypo} onChange={(e) => setHypo(e.target.value)} />
             </Field>
             {hypo.trim() && hypoCents === null ? <p className="text-sm text-loss">Enter a dollar amount.</p> : null}
@@ -346,4 +351,15 @@ function FirmRuleCard({
       </CardBody>
     </Card>
   );
+}
+
+/** The next Monday–Friday date after `date`. */
+function nextWeekday(date: string): string {
+  let next = addDays(date, 1);
+  for (let i = 0; i < 3; i++) {
+    const dow = new Date(`${next}T00:00:00Z`).getUTCDay();
+    if (dow !== 0 && dow !== 6) break;
+    next = addDays(next, 1);
+  }
+  return next;
 }
