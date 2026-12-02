@@ -1,13 +1,14 @@
 import { addDays, isWeekday, type Cents, type DayRecord, type DrawdownRuleSet, type IsoDate, type PayoutRuleSet } from "@/lib/engine";
+import { publishedFundedConsistency } from "@/lib/firm-consistency";
 import type { Account, Expense } from "./model";
 import { splitsForFirm } from "@/lib/firm-splits";
 
 /**
- * Fictional demo accounts. Firm names identify the kind of account only; every
- * rule value below is ILLUSTRATIVE and is not any firm's actual rule.
+ * Fictional demo accounts. Firm names identify the kind of account only. Splits and
+ * consistency come from the firms' published rules; other values are ILLUSTRATIVE.
  */
 export const DEMO_RULES_NOTICE =
-  "Demo accounts are fictional. Profit splits use each firm's published split; other rule values are illustrative.";
+  "Demo accounts are fictional. Profit splits and consistency limits use each firm's published rules; other rule values are illustrative.";
 
 function rng(seed: number) {
   let s = seed;
@@ -57,8 +58,8 @@ const illustrativePayout = (overrides: Partial<PayoutRuleSet> = {}): PayoutRuleS
   requiredWinningDays: 5,
   minWinningDayProfit: 5_000,
   payoutFrequencyDays: "none",
-  // Real firms' consistency limits differ by plan and change often, so the demo
-  // doesn't make one up: it's left unknown until a verified rule template is applied.
+  // Filled per account from the firm's published rule (src/lib/firm-consistency.ts);
+  // left unknown where the firm doesn't publish one.
   consistency: null,
   safetyBuffer: 10_000,
   maxPayoutCount: "none",
@@ -91,7 +92,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "Apex PA #1",
       identifier: "APX-50K-PA-0412",
       firm: "Apex Trader Funding",
-      plan: "50K",
+      plan: "50K EOD",
       type: "sim_funded",
       platform: "Rithmic",
       purchaseDate: addDays(today, -70),
@@ -103,7 +104,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
         payouts: [{ id: newId(), date: apexPayoutDate, grossAmount: 100_000, netReceived: null, deductedFromBalance: true }],
       },
       drawdownRules: trailing(250_000, 5_010_000),
-      payoutRules: illustrativePayout(publishedSplit("Apex Trader Funding")),
+      payoutRules: illustrativePayout({ ...publishedSplit("Apex Trader Funding"), consistency: publishedFundedConsistency("Apex Trader Funding", "50K EOD") }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 25_200,
@@ -112,7 +113,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "Apex PA #2",
       identifier: "APX-50K-PA-0413",
       firm: "Apex Trader Funding",
-      plan: "50K",
+      plan: "50K EOD",
       type: "sim_funded",
       platform: "Rithmic",
       purchaseDate: addDays(today, -70),
@@ -120,7 +121,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: series(today, 22, 8, 7_000, 60_000), payouts: [] },
       drawdownRules: trailing(250_000, 5_010_000),
-      payoutRules: illustrativePayout(publishedSplit("Apex Trader Funding")),
+      payoutRules: illustrativePayout({ ...publishedSplit("Apex Trader Funding"), consistency: publishedFundedConsistency("Apex Trader Funding", "50K EOD") }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 25_200,
@@ -129,7 +130,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "Tradeify 100K evaluation",
       identifier: "TDY-100K-EV-2207",
       firm: "Tradeify",
-      plan: "100K",
+      plan: "Select 100K",
       type: "evaluation",
       platform: "Tradovate",
       purchaseDate: addDays(today, -12),
@@ -146,7 +147,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "MFFU 50K",
       identifier: "MFF-50K-SF-118",
       firm: "My Funded Futures",
-      plan: "50K",
+      plan: "Pro 50K",
       type: "sim_funded",
       platform: "Tradovate",
       purchaseDate: addDays(today, -40),
@@ -154,7 +155,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       accountSize: 5_000_000,
       ledger: { startingBalance: 5_000_000, days: mffDays, payouts: [] },
       drawdownRules: trailing(200_000, 5_000_000, 100_000),
-      payoutRules: illustrativePayout({ ...publishedSplit("My Funded Futures"), payoutFrequencyDays: 14 }),
+      payoutRules: illustrativePayout({ ...publishedSplit("My Funded Futures"), payoutFrequencyDays: 14, consistency: publishedFundedConsistency("My Funded Futures", "Pro 50K") }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 22_800,
@@ -163,7 +164,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "TPT 25K",
       identifier: "TPT-25K-PRO-77",
       firm: "Take Profit Trader",
-      plan: "25K",
+      plan: "PRO 25K",
       type: "sim_funded",
       platform: "Tradovate",
       purchaseDate: addDays(today, -35),
@@ -180,7 +181,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "Lucid 50K",
       identifier: "LUC-50K-FD-31",
       firm: "Lucid Trading",
-      plan: "50K",
+      plan: "LucidFlex 50K",
       type: "sim_funded",
       platform: "Not set",
       purchaseDate: addDays(today, -30),
@@ -189,7 +190,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       // Ends 20% from its floor: shows the high-risk state without being breached.
       ledger: { startingBalance: 5_000_000, days: fixedSeries(today, [40_000, 25_000, -30_000, -45_000, 10_000, -60_000, -35_000]), payouts: [] },
       drawdownRules: trailing(200_000, 5_000_000, 100_000),
-      payoutRules: illustrativePayout(publishedSplit("Lucid Trading")),
+      payoutRules: illustrativePayout({ ...publishedSplit("Lucid Trading"), consistency: publishedFundedConsistency("Lucid Trading", "LucidFlex 50K") }),
       profitTarget: null,
       minTradingDaysToPass: null,
       feesPaid: 19_900,
@@ -198,7 +199,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "Alpha Funded 50K evaluation",
       identifier: "ALF-50K-EV-05",
       firm: "Alpha Funded",
-      plan: "50K",
+      plan: "One Step Flex 50K",
       type: "evaluation",
       platform: "Not set",
       purchaseDate: addDays(today, -9),
@@ -217,7 +218,7 @@ export function createDemoAccounts(today: IsoDate): Account[] {
       nickname: "TPT 50K evaluation",
       identifier: "TPT-50K-EV-09",
       firm: "Take Profit Trader",
-      plan: "50K",
+      plan: "Test 50K",
       type: "evaluation",
       platform: "Tradovate",
       purchaseDate: addDays(today, -20),

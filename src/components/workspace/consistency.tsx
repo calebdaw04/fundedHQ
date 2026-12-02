@@ -16,6 +16,7 @@ import {
 import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select, Badge } from "@/components/ui/primitives";
 import { Kpi, PageHeader } from "@/components/app/page-header";
 import { cn, shortDate } from "@/lib/utils";
+import { consistencyForFirm, guessConsistencyPlan, limitFor, type ConsistencyStage, type FirmConsistency, type FirmConsistencyPlan, type PublishedConsistency } from "@/lib/firm-consistency";
 
 const STATUS_TEXT: Record<ConsistencyResult["status"], string> = {
   within: "Within the limit",
@@ -47,8 +48,34 @@ function ConsistencyPanel({
 }) {
   const accountRule = d.account.payoutRules?.consistency;
   const savedRule = accountRule && accountRule !== "none" ? accountRule : null;
-  // Only used for the maths when no rule is saved; never shown as the firm's limit.
-  const defaults: ConsistencyRuleSet = savedRule ?? { maxLargestDayBps: 10_000, period: "since_last_payout", qualifyingDayMinimum: 0 };
+  const stage: ConsistencyStage = d.account.type === "evaluation" ? "evaluation" : "funded";
+
+  // The firm's published rule for this plan and stage (see src/lib/firm-consistency.ts).
+  const firmRules = consistencyForFirm(d.account.firm);
+  const [planChoice, setPlanChoice] = React.useState<string>(() => {
+    try {
+      return window.localStorage.getItem(`fundedhq.consistencyPlan.${d.account.id}`) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const choosePlan = (v: string) => {
+    setPlanChoice(v);
+    try {
+      window.localStorage.setItem(`fundedhq.consistencyPlan.${d.account.id}`, v);
+    } catch {
+      /* storage unavailable: the choice lasts for this visit */
+    }
+  };
+  const firmPlan = firmRules ? (firmRules.plans.find((x) => x.plan === planChoice) ?? guessConsistencyPlan(firmRules, d.account.plan)) : null;
+  const payoutNumber = d.account.ledger.payouts.length + 1;
+  const published = firmPlan ? limitFor(firmPlan[stage], payoutNumber) : null;
+  const publishedLimit = published && published.kind === "limit" ? published : null;
+  // The account's own saved rule wins over the published list.
+  const baseRule: ConsistencyRuleSet | null = savedRule ?? (publishedLimit ? { maxLargestDayBps: publishedLimit.bps, period: stage === "evaluation" ? "all_time" : "since_last_payout", qualifyingDayMinimum: 0 } : null);
+  const noRuleAtStage = !savedRule && (accountRule === "none" || published?.kind === "none");
+  // Only used for the maths when no rule is known; never shown as the firm's limit.
+  const defaults: ConsistencyRuleSet = baseRule ?? { maxLargestDayBps: 10_000, period: stage === "evaluation" ? "all_time" : "since_last_payout", qualifyingDayMinimum: 0 };
 
   const [threshold, setThreshold] = React.useState("");
   const [period, setPeriod] = React.useState<ConsistencyRuleSet["period"] | "">("");
@@ -57,7 +84,11 @@ function ConsistencyPanel({
 
   const thresholdBps = threshold ? Math.round(Number(threshold) * 100) : defaults.maxLargestDayBps;
   // A limit is known when the account's rules have one, or the trader typed one in.
-  const limitKnown = savedRule !== null || (threshold.trim() !== "" && Number.isFinite(Number(threshold)) && thresholdBps > 0 && thresholdBps <= 10_000);
+  const typed = threshold.trim() !== "" && Number.isFinite(Number(threshold)) && thresholdBps > 0 && thresholdBps <= 10_000;
+  const limitKnown = baseRule !== null || typed;
+  const limitSource = typed ? "Entered above" : savedRule ? "From the account’s rules" : firmPlan && firmRules ? `${firmRules.firm} ${firmPlan.plan}, checked ${shortDate(firmRules.checkedOn)}` : "";
+  // Topstep and FundedNext measure evaluations against the profit target instead of total profit.
+  const targetBased = !typed && !savedRule && publishedLimit?.basis === "profit_target";
   const minCents = minDay ? parseMoneyToCents(minDay) : defaults.qualifyingDayMinimum;
   const ruleError =
     !Number.isInteger(thresholdBps) || thresholdBps <= 0 || thresholdBps > 10_000 ? "Threshold must be between 0.01% and 100%."
@@ -69,6 +100,8 @@ function ConsistencyPanel({
   const hypoCents = hypo.trim() ? parseMoneyToCents(hypo) : null;
   const hypoResult = hypoCents !== null ? hypotheticalConsistency(days, rule, { date: today, netPnl: hypoCents }) : null;
   const maxAbs = Math.max(1, ...result.days.map((x) => Math.abs(x.netPnl)));
+  const target = d.account.profitTarget;
+  const targetCheck = targetBased && target && target > 0 ? profitTargetConsistency(result.largestDay, target, rule.maxLargestDayBps) : null;
 
   return (
     <div className="space-y-6">
@@ -84,8 +117,8 @@ function ConsistencyPanel({
               {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.nickname} ({TYPE_SHORT[a.account.type]})</option>)}
             </Select>
           </Field>
-          <Field label="Firm’s limit (%)" hint={savedRule ? "From the account’s rules" : accountRule === "none" ? "This account’s rules have no consistency limit" : "Not saved for this account. Type your firm’s % to check against it"}>
-            <Input inputMode="decimal" placeholder={savedRule ? String(savedRule.maxLargestDayBps / 100) : "e.g. 40"} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+          <Field label="Firm’s limit (%)" hint={limitSource ? `${limitSource}. Type to try another %` : noRuleAtStage ? "No consistency rule at this stage" : "Not known for this account. Type your firm’s %"}>
+            <Input inputMode="decimal" placeholder={baseRule ? String(baseRule.maxLargestDayBps / 100) : "e.g. 40"} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
           </Field>
           <Field label="Calculation period">
             <Select value={period || defaults.period} onChange={(e) => setPeriod(e.target.value as ConsistencyRuleSet["period"])}>
@@ -100,14 +133,28 @@ function ConsistencyPanel({
         </CardBody>
       </Card>
 
+      <FirmRuleCard firm={d.account.firm} firmRules={firmRules} firmPlan={firmPlan} stage={stage} published={published} payoutNumber={payoutNumber} savedRule={savedRule !== null} onChoose={choosePlan} />
+
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-5">
         <Kpi label="Largest profitable day" value={<span className="num">{formatCents(result.largestDay)}</span>} sub={result.largestDayDate ? shortDate(result.largestDayDate) : "—"} />
         <Kpi label="Net profit in period" value={<span className={cn("num", result.netProfit < 0 && "text-loss")}>{formatCents(result.netProfit)}</span>} sub={periodStart ? `Since ${shortDate(periodStart)}` : "No days yet"} />
-        <Kpi label="Current consistency" value={<span className="num">{result.percentageBps === null ? "n/a" : formatBps(result.percentageBps)}</span>} sub={limitKnown ? <Badge tone={result.status === "within" ? "accent" : result.status === "exceeds" ? "warn" : "neutral"}>{STATUS_TEXT[result.status]}</Badge> : <Badge tone="neutral">{accountRule === "none" ? "No limit on this account" : "No limit saved"}</Badge>} />
-        <Kpi label="Firm’s limit" value={<span className="num">{limitKnown ? formatBps(result.thresholdBps) : accountRule === "none" ? "None" : "Not set"}</span>} sub={limitKnown ? (savedRule && !threshold.trim() ? "From the account’s rules" : "Entered above") : "Add it in the account’s payout rules"} />
-        <Kpi label="Additional net profit needed" value={<span className="num">{limitKnown ? formatCents(result.additionalProfitNeeded) : "—"}</span>} sub={limitKnown ? "If the largest day stays the same" : "Needs the firm’s limit"} />
+        <Kpi label="Current consistency" value={<span className="num">{result.percentageBps === null ? "n/a" : formatBps(result.percentageBps)}</span>} sub={targetCheck ? <Badge tone={targetCheck.within ? "accent" : "warn"}>{targetCheck.within ? "Within the limit" : "Over the limit"}</Badge> : limitKnown ? <Badge tone={result.status === "within" ? "accent" : result.status === "exceeds" ? "warn" : "neutral"}>{STATUS_TEXT[result.status]}</Badge> : <Badge tone={noRuleAtStage ? "accent" : "neutral"}>{noRuleAtStage ? "No rule at this stage" : "Limit not known"}</Badge>} />
+        <Kpi label="Firm’s limit" value={<span className="num">{limitKnown ? formatBps(rule.maxLargestDayBps, 0) : noRuleAtStage ? "None" : "Not set"}</span>} sub={limitKnown ? (targetBased ? "Of the profit target" : limitSource) : noRuleAtStage ? "Nothing to meet" : "Pick your plan below or type it"} />
+        {targetCheck ? (
+          <Kpi label="Profit target with this rule" value={<span className="num">{formatCents(targetCheck.effectiveTarget)}</span>} sub={targetCheck.within ? "Unchanged" : `Raised from ${formatCents(target!)} by your best day`} />
+        ) : (
+          <Kpi label="Additional net profit needed" value={<span className="num">{limitKnown ? formatCents(result.additionalProfitNeeded) : "—"}</span>} sub={limitKnown ? "If the largest day stays the same" : noRuleAtStage ? "No rule to meet" : "Needs the firm’s limit"} />
+        )}
       </div>
-      {!limitKnown && accountRule !== "none" ? (
+      {targetCheck ? (
+        <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">
+          {firmRules?.firm} measures this against the profit target: your best day ({formatCents(result.largestDay)}) is {formatBps(targetCheck.percentageBps)} of the {formatCents(target!)} target, and the limit is {formatBps(rule.maxLargestDayBps, 0)}.
+          {targetCheck.within ? " You’re within it." : ` Going over doesn’t fail the account; the target rises to ${formatCents(targetCheck.effectiveTarget)}.`}
+        </p>
+      ) : targetBased && !target ? (
+        <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">This firm measures evaluation consistency against the profit target. Add the profit target to the account to see where you stand.</p>
+      ) : null}
+      {!limitKnown && !noRuleAtStage ? (
         <p className="rounded-md border border-line px-3 py-2 text-sm text-muted">
           This account doesn’t have a consistency limit saved, so FundedHQ won’t say whether you’re within it. Consistency limits differ by firm, plan and account type (and many evaluations have none).
           Edit the account’s payout rules, apply your firm’s rule template, or type the % above from your firm’s rules page.
@@ -153,7 +200,7 @@ function ConsistencyPanel({
                   <div><dt className="text-[11px] text-subtle">Largest day</dt><dd className="num font-medium">{formatCents(hypoResult.largestDay)}</dd></div>
                 </dl>
                 <p className={cn("rounded-md border px-3 py-2 text-sm", !limitKnown ? "border-line text-muted" : hypoResult.status === "within" ? "border-accent/30 bg-accent/10 text-fg" : hypoResult.status === "exceeds" ? "border-warn/30 bg-warn/10 text-fg" : "border-line text-muted")}>
-                  {limitKnown ? <><span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}</> : "No consistency limit is saved for this account, so there’s nothing to compare against. Type your firm’s limit above to check."}
+                  {limitKnown && targetBased && target ? (() => { const t = profitTargetConsistency(hypoResult.largestDay, target, rule.maxLargestDayBps); return <><span className="font-medium">{t.within ? "Within the limit." : "Over the limit."}</span>{" "}Your best day ({formatCents(hypoResult.largestDay)}) would be {formatBps(t.percentageBps)} of the {formatCents(target)} profit target.{t.within ? "" : ` The target would rise to ${formatCents(t.effectiveTarget)}.`}</>; })() : limitKnown ? <><span className="font-medium">{STATUS_TEXT[hypoResult.status]}.</span>{" "}{hypoExplanation(hypoResult)}</> : noRuleAtStage ? "This account has no consistency rule at this stage, so any day is fine as far as consistency goes." : "The firm’s limit isn’t known for this account. Pick your plan above or type the % to check."}
                 </p>
               </div>
             ) : (
@@ -179,4 +226,82 @@ function hypoExplanation(r: ConsistencyResult): string {
     default:
       return "There’d be no profitable day that counts toward the rule yet.";
   }
+}
+
+/** Best day measured against the evaluation's profit target (Topstep, FundedNext). */
+function profitTargetConsistency(largestDay: number, target: number, limitBps: number) {
+  const percentageBps = Math.round((Math.max(0, largestDay) * 10_000) / target);
+  const within = largestDay * 10_000 <= limitBps * target;
+  const effectiveTarget = within ? target : Math.ceil((largestDay * 10_000) / limitBps);
+  return { percentageBps, within, effectiveTarget };
+}
+
+function describeRule(r: PublishedConsistency | null): string {
+  if (!r) return "Not published";
+  if (r.kind === "none") return "No consistency rule";
+  if (r.byPayout) {
+    const last = r.byPayout[r.byPayout.length - 1]!.fromPayout;
+    return r.byPayout.map((t) => `${formatBps(t.bps, 0)} (payout ${t.fromPayout}${t.fromPayout === last ? "+" : ""})`).join(" → ") + " of total profit";
+  }
+  return `${formatBps(r.bps, 0)} of ${r.basis === "profit_target" ? "the profit target" : "total profit"}`;
+}
+
+/** The firm's published rule for this account's plan, with the source, and a plan picker. */
+function FirmRuleCard({
+  firm,
+  firmRules,
+  firmPlan,
+  stage,
+  published,
+  payoutNumber,
+  savedRule,
+  onChoose,
+}: {
+  firm: string;
+  firmRules: FirmConsistency | null;
+  firmPlan: FirmConsistencyPlan | null;
+  stage: ConsistencyStage;
+  published: PublishedConsistency | null;
+  payoutNumber: number;
+  savedRule: boolean;
+  onChoose: (plan: string) => void;
+}) {
+  if (!firmRules) {
+    return <p className="text-sm text-muted">FundedHQ doesn’t have {firm || "this firm"}’s published consistency rules yet. Type the % from your firm’s rules page above.</p>;
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{firmRules.firm}’s published rule</CardTitle>
+        <span className="text-xs text-subtle">Checked {shortDate(firmRules.checkedOn)} {firmRules.checkedOn.slice(0, 4)}</span>
+      </CardHeader>
+      <CardBody className="space-y-3 text-sm">
+        <Field label="Your plan with this firm" hint={firmPlan ? undefined : "Pick your plan so the right limit is used"}>
+          <Select value={firmPlan?.plan ?? ""} onChange={(e) => onChoose(e.target.value)}>
+            {firmPlan ? null : <option value="">Choose a plan…</option>}
+            {firmRules.plans.map((x) => <option key={x.plan} value={x.plan}>{x.plan}</option>)}
+          </Select>
+        </Field>
+        {firmPlan ? (
+          <>
+            <dl className="grid gap-2 sm:grid-cols-2">
+              <div className={cn("rounded-md border px-3 py-2", stage === "evaluation" ? "border-accent/40" : "border-line")}>
+                <dt className="text-[11px] text-subtle">Evaluation{stage === "evaluation" ? " (this account)" : ""}</dt>
+                <dd className="font-medium">{firmPlan.evaluation === null ? "No evaluation on this plan" : describeRule(firmPlan.evaluation)}</dd>
+              </div>
+              <div className={cn("rounded-md border px-3 py-2", stage === "funded" ? "border-accent/40" : "border-line")}>
+                <dt className="text-[11px] text-subtle">Funded{stage === "funded" ? ` (this account, payout ${payoutNumber})` : ""}</dt>
+                <dd className="font-medium">{describeRule(firmPlan.funded)}</dd>
+              </div>
+            </dl>
+            {firmPlan.note ? <p className="text-muted">{firmPlan.note}</p> : null}
+            {savedRule && published ? <p className="text-xs text-warn">This account has its own consistency rule saved, which is used instead. Edit the account’s payout rules if it’s out of date.</p> : null}
+            <p className="text-xs text-subtle">
+              Source: <a href={firmPlan.source.url} target="_blank" rel="noopener noreferrer" className="underline">{firmPlan.source.label}</a>. Firms change rules often; your firm’s dashboard decides.
+            </p>
+          </>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
 }
