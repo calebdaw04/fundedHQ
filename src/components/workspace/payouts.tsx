@@ -108,12 +108,17 @@ export function PayoutsView() {
   );
 }
 
+/** Profit splits for the firms the trader has accounts with; other firms are left out. */
 function FirmSplitTable() {
+  const { derived } = useWorkspace();
+  const firms = new Set(derived.filter((d) => !d.account.archived).map((d) => d.account.firm));
+  const mine = FIRM_SPLITS.filter((f) => firms.has(f.firm));
+  if (mine.length === 0) return null;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Profit split by firm</CardTitle>
-        <span className="text-xs text-subtle">Used as the default for new accounts · checked {FIRM_SPLITS[0]?.checkedOn}</span>
+        <span className="text-xs text-subtle">Your firms · checked {mine[0].checkedOn}</span>
       </CardHeader>
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
@@ -126,7 +131,7 @@ function FirmSplitTable() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {FIRM_SPLITS.map((f) =>
+            {mine.map((f) =>
               f.plans.map((plan, i) => (
                 <tr key={`${f.firm}-${plan.plan}`}>
                   <td className="px-4 py-2.5 font-medium">{i === 0 ? f.firm : ""}</td>

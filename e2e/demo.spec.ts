@@ -32,7 +32,11 @@ test.describe("demo workspace", () => {
     await page.goto("/demo/payouts");
     await expect(page.getByText("Profit split by firm")).toBeVisible();
     await expect(page.getByText("You receive").first()).toBeVisible();
-    await expect(page.getByText(/70% \(payouts 1–2\), 80% \(payouts 3–4\), 90% \(payout 5\+\)/)).toBeVisible();
+    // Only the firms the trader has accounts with are listed.
+    const table = page.locator("table").filter({ hasText: "You keep" });
+    await expect(table.getByRole("cell", { name: "Apex Trader Funding" })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "Topstep" })).toHaveCount(0);
+    await expect(table.getByRole("cell", { name: "Alpha Futures" })).toHaveCount(0);
   });
 
   test("accounts without payout rules say eligibility can't be verified", async ({ page }) => {
