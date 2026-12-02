@@ -40,7 +40,7 @@ export function RiskView() {
         .filter((d) => !d.account.archived && !d.breached)
         .map((d) => ({ d, dd: computeDrawdown(d.account.ledger, d.account.drawdownRules, { today, warningLevels: levels ?? saved }) }))
         .sort((a, b) => a.dd.remainingShareBps - b.dd.remainingShareBps),
-    [derived, today, levels],
+    [derived, today, levels, saved],
   );
 
   return (

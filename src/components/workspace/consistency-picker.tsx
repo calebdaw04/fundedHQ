@@ -68,7 +68,9 @@ export function ConsistencyPicker({
   })();
   const key = JSON.stringify(value);
   const onChangeRef = React.useRef(onChange);
-  onChangeRef.current = onChange;
+  React.useEffect(() => {
+    onChangeRef.current = onChange;
+  });
   React.useEffect(() => {
     onChangeRef.current(JSON.parse(key) as ConsistencyValue);
   }, [key]);
