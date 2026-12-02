@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FIRM_CONSISTENCY, consistencyForFirm, guessConsistencyPlan, limitFor, publishedFundedConsistency } from "@/lib/firm-consistency";
+import { FIRM_CONSISTENCY, consistencyChoices, consistencyForFirm, effectiveConsistency, guessConsistencyPlan, limitFor, publishedFundedConsistency } from "@/lib/firm-consistency";
+import { parseEvaluationConsistency } from "@/lib/data/mappers";
 
 describe("published firm consistency rules", () => {
   it("covers every firm with a source link and a check date", () => {
@@ -42,5 +43,35 @@ describe("published firm consistency rules", () => {
     expect(publishedFundedConsistency("Lucid Trading", "LucidFlex 50K")).toBe("none");
     expect(publishedFundedConsistency("Take Profit Trader", "PRO 25K")).toBeNull();
     expect(publishedFundedConsistency("Unknown Firm", "50K")).toBeNull();
+  });
+
+  it("offers Lucid Flex's 40% and 50% add-on as choices", () => {
+    const flex = guessConsistencyPlan(consistencyForFirm("Lucid Trading")!, "LucidFlex 50K")!;
+    const choices = consistencyChoices(flex, "evaluation")!;
+    expect(choices.map((c) => c.value === "none" ? "none" : c.value.maxLargestDayBps)).toEqual([4_000, 5_000]);
+    expect(choices[1]!.label).toMatch(/add-on/);
+    expect(consistencyChoices(flex, "funded")).toEqual([{ id: "none", label: "No consistency rule", value: "none" }]);
+  });
+
+  it("says Apex evaluations have no rule and keeps Topstep's profit-target basis", () => {
+    const apex = guessConsistencyPlan(consistencyForFirm("Apex Trader Funding")!, "EOD 50K")!;
+    expect(consistencyChoices(apex, "evaluation")).toEqual([{ id: "none", label: "No consistency rule", value: "none" }]);
+    const topstep = guessConsistencyPlan(consistencyForFirm("Topstep")!, "Trading Combine 50K")!;
+    expect(consistencyChoices(topstep, "evaluation")![0]!.value).toEqual({ maxLargestDayBps: 5_500, period: "all_time", qualifyingDayMinimum: 0, basis: "profit_target" });
+  });
+
+  it("uses the account's saved rule before the firm's published one", () => {
+    const base = { firm: "Lucid Trading", plan: "LucidFlex 50K", type: "evaluation" as const, payoutRules: null, ledger: { payouts: [] } };
+    expect(effectiveConsistency(base)).toEqual({ kind: "limit", bps: 4_000, from: "firm" });
+    expect(effectiveConsistency({ ...base, evaluationConsistency: { maxLargestDayBps: 5_000 } })).toEqual({ kind: "limit", bps: 5_000, from: "account" });
+    expect(effectiveConsistency({ ...base, firm: "Apex Trader Funding", plan: "EOD 50K" })).toEqual({ kind: "none", from: "firm" });
+    expect(effectiveConsistency({ ...base, firm: "Some Other Firm" })).toEqual({ kind: "unknown" });
+  });
+
+  it("reads stored evaluation consistency safely", () => {
+    expect(parseEvaluationConsistency(null)).toBeNull();
+    expect(parseEvaluationConsistency("none")).toBe("none");
+    expect(parseEvaluationConsistency({ maxLargestDayBps: 4_000, period: "all_time", qualifyingDayMinimum: 0 })).toEqual({ maxLargestDayBps: 4_000, period: "all_time", qualifyingDayMinimum: 0 });
+    expect(parseEvaluationConsistency({ maxLargestDayBps: 0 })).toBeNull();
   });
 });

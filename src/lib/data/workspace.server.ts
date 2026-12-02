@@ -6,7 +6,7 @@ import type { RuleTemplate } from "@/lib/rules/template";
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 const ACCOUNT_COLUMNS =
-  "id, user_id, nickname, identifier, firm_name, plan_name, account_type, platform, purchase_date, activation_date, account_size_cents, starting_balance_cents, highest_recorded_balance_cents, current_equity_cents, drawdown_method, max_drawdown_cents, trailing_stops_at_cents, daily_loss_limit_cents, threshold_basis, withdrawal_resets_high_water, daily_loss_hard_breach, profit_target_cents, min_trading_days_to_pass, payout_rules, rule_version_id, marked_breached_at, archived_at, notes, data_source, updated_at";
+  "id, user_id, nickname, identifier, firm_name, plan_name, account_type, platform, purchase_date, activation_date, account_size_cents, starting_balance_cents, highest_recorded_balance_cents, current_equity_cents, drawdown_method, max_drawdown_cents, trailing_stops_at_cents, daily_loss_limit_cents, threshold_basis, withdrawal_resets_high_water, daily_loss_hard_breach, profit_target_cents, min_trading_days_to_pass, payout_rules, evaluation_consistency, rule_version_id, marked_breached_at, archived_at, notes, data_source, updated_at";
 const DAILY_COLUMNS = "account_id, trade_date, net_pnl_cents, trades, winning_trades, intraday_high_balance_cents, intraday_high_equity_cents, source";
 const PAYOUT_COLUMNS = "id, account_id, payout_date, gross_amount_cents, net_received_cents, deducted_from_balance";
 const EXPENSE_COLUMNS = "id, account_id, category, description, amount_cents, incurred_on";

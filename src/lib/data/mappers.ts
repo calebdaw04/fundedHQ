@@ -1,6 +1,6 @@
 import type { DataSource, DayRecord, IsoDate, PayoutRecord, PayoutRuleSet } from "@/lib/engine";
 import { ACCOUNT_FEE_CATEGORIES, feesByAccount, type Account, type Expense, type ExpenseCategory } from "@/lib/demo/model";
-import { payoutRulesSchema, type AccountDraft } from "@/lib/validation/account";
+import { evaluationConsistencySchema, payoutRulesSchema, type AccountDraft } from "@/lib/validation/account";
 import { readStoredDrawdown } from "@/lib/validation/rules";
 import type { RuleTemplate } from "@/lib/rules/template";
 
@@ -30,6 +30,7 @@ export interface AccountRow {
   profit_target_cents: number | null;
   min_trading_days_to_pass: number | null;
   payout_rules: unknown;
+  evaluation_consistency?: unknown;
   rule_version_id: string | null;
   marked_breached_at: string | null;
   archived_at: string | null;
@@ -112,6 +113,13 @@ export function parsePayoutRules(value: unknown): PayoutRuleSet | null {
   return parsed.success ? (parsed.data as PayoutRuleSet) : null;
 }
 
+/** Stored evaluation consistency, validated. Anything invalid is treated as unknown. */
+export function parseEvaluationConsistency(value: unknown): Account["evaluationConsistency"] {
+  if (value === null || value === undefined) return null;
+  const parsed = evaluationConsistencySchema.safeParse(value);
+  return parsed.success ? (parsed.data as Account["evaluationConsistency"]) : null;
+}
+
 export function accountFromRows(
   row: AccountRow,
   days: DayRecord[],
@@ -155,6 +163,7 @@ export function accountFromRows(
     payoutRules: row.account_type === "evaluation" ? null : parsePayoutRules(row.payout_rules),
     profitTarget: row.profit_target_cents,
     minTradingDaysToPass: row.min_trading_days_to_pass,
+    evaluationConsistency: row.account_type === "evaluation" ? parseEvaluationConsistency(row.evaluation_consistency) : null,
     feesPaid,
     ruleVersionId: row.rule_version_id ?? null,
     failed: row.marked_breached_at !== null,
@@ -209,6 +218,7 @@ export function draftToRow(draft: AccountDraft, userId: string, overrides: { nic
     profit_target_cents: draft.profitTarget,
     min_trading_days_to_pass: draft.minTradingDaysToPass,
     payout_rules: draft.payoutRules,
+    evaluation_consistency: draft.type === "evaluation" ? (draft.evaluationConsistency ?? null) : null,
     rule_version_id: draft.ruleVersionId ?? null,
     notes: draft.notes || null,
     data_source: "manual" as const,

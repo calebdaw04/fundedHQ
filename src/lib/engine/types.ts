@@ -89,6 +89,12 @@ export interface ConsistencyRuleSet {
   period: "since_last_payout" | "all_time";
   /** Profitable days below this amount do not count as the "largest day". 0 = any. */
   qualifyingDayMinimum: Cents;
+  /**
+   * What the largest day is compared with. "period_profit" (the default): net profit
+   * for the period. "profit_target": the evaluation's profit target (Topstep, FundedNext),
+   * where going over raises the target instead of failing.
+   */
+  basis?: "period_profit" | "profit_target";
 }
 
 export interface PayoutRuleSet {

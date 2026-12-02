@@ -25,6 +25,8 @@ export type PublishedConsistency =
       basis: ConsistencyBasis;
       /** Limits that change with the payout number (first payout = 1). */
       byPayout?: { fromPayout: number; bps: number }[];
+      /** Other limits the trader can choose at purchase (e.g. a 50% add-on). The first is the standard one. */
+      options?: { bps: number; label: string }[];
     };
 
 export interface FirmConsistencyPlan {
@@ -91,9 +93,9 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
       {
         plan: "Select",
         match: ["select"],
-        evaluation: pct(40),
+        evaluation: { kind: "limit", bps: 4_000, basis: "period_profit", options: [{ bps: 4_000, label: "40% (standard)" }, { bps: 5_000, label: "50% (with the consistency add-on)" }] },
         funded: none,
-        note: "40% during the Select evaluation only (3 trading days minimum). Select Flex and Select Daily funded accounts have no consistency rule.",
+        note: "40% during the Select evaluation only (50% with the paid add-on; 3 trading days minimum). Select Flex and Select Daily funded accounts have no consistency rule.",
         source: { label: "Tradeify help center: Select evaluation accounts", url: "https://intercom.help/tradeify/en/articles/12853921-select-evaluation-accounts" },
       },
       {
@@ -251,7 +253,7 @@ export const FIRM_CONSISTENCY: FirmConsistency[] = [
       {
         plan: "LucidFlex",
         match: ["flex"],
-        evaluation: pct(40),
+        evaluation: { kind: "limit", bps: 4_000, basis: "period_profit", options: [{ bps: 4_000, label: "40% (standard)" }, { bps: 5_000, label: "50% (with the consistency add-on)" }] },
         funded: none,
         note: "40% to move from evaluation to funded (50% with the paid add-on). None once funded.",
         source: { label: "Lucid help center: LucidFlex consistency", url: "https://intercom.help/lucid-trading/en/articles/12945805-lucidflex-consistency-percentage" },
@@ -356,4 +358,53 @@ export function publishedFundedConsistency(
   if (!rule) return null;
   if (rule.kind === "none") return "none";
   return { maxLargestDayBps: rule.bps, period: "since_last_payout", qualifyingDayMinimum: 0 };
+}
+
+/** One consistency setting a trader can pick for an account. */
+export interface ConsistencyChoice {
+  id: string;
+  label: string;
+  value: { maxLargestDayBps: number; period: "since_last_payout" | "all_time"; qualifyingDayMinimum: number; basis?: ConsistencyBasis } | "none";
+}
+
+/**
+ * The settings a firm publishes for a plan at a stage, ready to save on an account:
+ * one entry for "no consistency rule", one per limit (several when the firm sells an
+ * add-on), or null when the firm doesn't publish this stage.
+ */
+export function consistencyChoices(plan: FirmConsistencyPlan, stage: ConsistencyStage, payoutNumber = 1): ConsistencyChoice[] | null {
+  const rule = limitFor(plan[stage], payoutNumber);
+  if (!rule) return null;
+  if (rule.kind === "none") return [{ id: "none", label: "No consistency rule", value: "none" }];
+  const period = stage === "evaluation" ? "all_time" : "since_last_payout";
+  const of = rule.basis === "profit_target" ? "of the profit target" : "of total profit";
+  const opts = rule.options ?? [{ bps: rule.bps, label: `${rule.bps / 100}%` }];
+  return opts.map((o) => ({
+    id: `limit-${o.bps}`,
+    label: `${o.label} ${of}`.replace(/\s+/g, " "),
+    value: { maxLargestDayBps: o.bps, period, qualifyingDayMinimum: 0, ...(rule.basis === "profit_target" ? { basis: "profit_target" as const } : {}) },
+  }));
+}
+
+/**
+ * The consistency rule that applies to an account right now: the one saved on it,
+ * otherwise the firm's published rule for its plan, otherwise unknown.
+ */
+export function effectiveConsistency(account: {
+  firm: string;
+  plan: string;
+  type: "evaluation" | "sim_funded" | "live_funded";
+  evaluationConsistency?: { maxLargestDayBps: number } | "none" | null;
+  payoutRules: { consistency: { maxLargestDayBps: number } | "none" | null } | null;
+  ledger: { payouts: readonly unknown[] };
+}): { kind: "limit"; bps: number; from: "account" | "firm" } | { kind: "none"; from: "account" | "firm" } | { kind: "unknown" } {
+  const stage: ConsistencyStage = account.type === "evaluation" ? "evaluation" : "funded";
+  const saved = stage === "evaluation" ? account.evaluationConsistency ?? null : account.payoutRules?.consistency ?? null;
+  if (saved === "none") return { kind: "none", from: "account" };
+  if (saved) return { kind: "limit", bps: saved.maxLargestDayBps, from: "account" };
+  const f = consistencyForFirm(account.firm);
+  const plan = f ? guessConsistencyPlan(f, account.plan) : null;
+  const rule = plan ? limitFor(plan[stage], account.ledger.payouts.length + 1) : null;
+  if (!rule) return { kind: "unknown" };
+  return rule.kind === "none" ? { kind: "none", from: "firm" } : { kind: "limit", bps: rule.bps, from: "firm" };
 }

@@ -23,7 +23,11 @@ export const consistencyRuleSchema = z.object({
   maxLargestDayBps: z.number().int().min(1).max(10_000),
   period: z.enum(["since_last_payout", "all_time"]),
   qualifyingDayMinimum: nonNegCents,
+  basis: z.enum(["period_profit", "profit_target"]).optional(),
 });
+
+/** An evaluation's consistency rule: a rule, "none" (the firm has none) or null (unknown). */
+export const evaluationConsistencySchema = requirement(consistencyRuleSchema);
 
 export const payoutRulesSchema = z.object({
   profitSplitBps: bps.nullable(),
@@ -72,6 +76,7 @@ export const accountDraftSchema = z
     startingBalance: cents,
     drawdownRules: drawdownRulesSchema,
     payoutRules: payoutRulesSchema.nullable(),
+    evaluationConsistency: evaluationConsistencySchema.optional(),
     profitTarget: nonNegCents.nullable(),
     minTradingDaysToPass: z.number().int().min(0).max(365).nullable(),
     feesPaid: nonNegCents,

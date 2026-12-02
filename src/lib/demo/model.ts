@@ -4,6 +4,7 @@ import {
   splitScheduleOf,
   evaluatePayout,
   type AccountLedger,
+  type ConsistencyRuleSet,
   type AccountType,
   type Cents,
   type DataSource,
@@ -114,6 +115,8 @@ export interface Account {
   payoutRules: PayoutRuleSet | null;
   profitTarget: Cents | null;
   minTradingDaysToPass: number | null;
+  /** Evaluation consistency rule: a rule, "none" when the firm has none, or null/absent when unknown. */
+  evaluationConsistency?: ConsistencyRuleSet | "none" | null;
   /** Evaluation, activation, reset and monthly fees paid for this account (from its fee expenses). */
   feesPaid: Cents;
   /** The rule template version this account was set up from (kept unless the trader applies a newer one). */

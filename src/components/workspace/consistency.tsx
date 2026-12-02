@@ -46,9 +46,10 @@ function ConsistencyPanel({
   onSelect: (id: string) => void;
   today: string;
 }) {
-  const accountRule = d.account.payoutRules?.consistency;
-  const savedRule = accountRule && accountRule !== "none" ? accountRule : null;
   const stage: ConsistencyStage = d.account.type === "evaluation" ? "evaluation" : "funded";
+  // The rule saved on the account (set in My Accounts): evaluations keep it on the account, funded accounts in their payout rules.
+  const accountRule = stage === "evaluation" ? d.account.evaluationConsistency ?? null : d.account.payoutRules?.consistency ?? null;
+  const savedRule = accountRule && accountRule !== "none" ? accountRule : null;
 
   // The firm's published rule for this plan and stage (see src/lib/firm-consistency.ts).
   const firmRules = consistencyForFirm(d.account.firm);
@@ -72,7 +73,7 @@ function ConsistencyPanel({
   const published = firmPlan ? limitFor(firmPlan[stage], payoutNumber) : null;
   const publishedLimit = published && published.kind === "limit" ? published : null;
   // The account's own saved rule wins over the published list.
-  const baseRule: ConsistencyRuleSet | null = savedRule ?? (publishedLimit ? { maxLargestDayBps: publishedLimit.bps, period: stage === "evaluation" ? "all_time" : "since_last_payout", qualifyingDayMinimum: 0 } : null);
+  const baseRule: ConsistencyRuleSet | null = accountRule === "none" ? null : savedRule ?? (publishedLimit ? { maxLargestDayBps: publishedLimit.bps, period: stage === "evaluation" ? "all_time" : "since_last_payout", qualifyingDayMinimum: 0 } : null);
   const noRuleAtStage = !savedRule && (accountRule === "none" || published?.kind === "none");
   // Only used for the maths when no rule is known; never shown as the firm's limit.
   const defaults: ConsistencyRuleSet = baseRule ?? { maxLargestDayBps: 10_000, period: stage === "evaluation" ? "all_time" : "since_last_payout", qualifyingDayMinimum: 0 };
@@ -86,9 +87,9 @@ function ConsistencyPanel({
   // A limit is known when the account's rules have one, or the trader typed one in.
   const typed = threshold.trim() !== "" && Number.isFinite(Number(threshold)) && thresholdBps > 0 && thresholdBps <= 10_000;
   const limitKnown = baseRule !== null || typed;
-  const limitSource = typed ? "Entered above" : savedRule ? "From the account’s rules" : firmPlan && firmRules ? `${firmRules.firm} ${firmPlan.plan}, checked ${shortDate(firmRules.checkedOn)}` : "";
+  const limitSource = typed ? "Entered above" : savedRule ? "Saved on the account" : firmPlan && firmRules ? `${firmRules.firm} ${firmPlan.plan}, checked ${shortDate(firmRules.checkedOn)}` : "";
   // Topstep and FundedNext measure evaluations against the profit target instead of total profit.
-  const targetBased = !typed && !savedRule && publishedLimit?.basis === "profit_target";
+  const targetBased = !typed && (savedRule ? savedRule.basis === "profit_target" : publishedLimit?.basis === "profit_target");
   const minCents = minDay ? parseMoneyToCents(minDay) : defaults.qualifyingDayMinimum;
   const ruleError =
     !Number.isInteger(thresholdBps) || thresholdBps <= 0 || thresholdBps > 10_000 ? "Threshold must be between 0.01% and 100%."
@@ -295,7 +296,7 @@ function FirmRuleCard({
               </div>
             </dl>
             {firmPlan.note ? <p className="text-muted">{firmPlan.note}</p> : null}
-            {savedRule && published ? <p className="text-xs text-warn">This account has its own consistency rule saved, which is used instead. Edit the account’s payout rules if it’s out of date.</p> : null}
+            {savedRule && published ? <p className="text-xs text-warn">This account has its own consistency rule saved, which is used instead. Change it under My Accounts → Edit if it’s out of date.</p> : null}
             <p className="text-xs text-subtle">
               Source: <a href={firmPlan.source.url} target="_blank" rel="noopener noreferrer" className="underline">{firmPlan.source.label}</a>. Firms change rules often; your firm’s dashboard decides.
             </p>

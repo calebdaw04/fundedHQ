@@ -15,6 +15,7 @@ import type { ActionResult } from "@/lib/validation/result";
 import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/primitives";
+import { ConsistencyPicker, type ConsistencyValue } from "./consistency-picker";
 
 const OTHER_FIRM = "__other__";
 const CUSTOM_SPLIT = "custom";
@@ -60,6 +61,10 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
   const [customSplit, setCustomSplit] = React.useState(existingSchedule?.kind === "flat" ? String(existingSchedule.bps / 100) : "90");
   const [payout, setPayout] = React.useState<PayoutFields>(account ? fieldsFromRules(account.payoutRules) : { ...EMPTY_PAYOUT_FIELDS });
   const setP = <K extends keyof PayoutFields>(k: K, v: PayoutFields[K]) => setPayout((p) => ({ ...p, [k]: v }));
+  // Plan name as typed (or filled from a template), so the consistency rule can follow it.
+  const [planText, setPlanText] = React.useState(account?.plan ?? "");
+  const [consistency, setConsistency] = React.useState<ConsistencyValue>(null);
+  const savedConsistency = account ? (account.type === "evaluation" ? account.evaluationConsistency : account.payoutRules?.consistency) ?? null : null;
 
   // Rule templates: which version the rules came from, and values to fill in.
   const [templateId, setTemplateId] = React.useState<string | null>(account?.ruleVersionId ?? null);
@@ -75,6 +80,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
   function applyTemplate(t: RuleTemplate) {
     setTemplateId(t.id);
     setSeed({ plan: t.planName, size: t.accountSize, drawdown: t.drawdown, profitTarget: t.profitTarget, minDays: t.minTradingDaysToPass });
+    setPlanText(t.planName);
     setSeedKey((k) => k + 1);
     setHardDaily(t.drawdown.dailyLossHardBreach ?? Boolean(FIRM_NOTES[t.firmName]?.dailyLossHardBreach));
     const p = templatePayout(t);
@@ -153,7 +159,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
       if (chosenSchedule === null) return setError("Enter a profit split between 0% and 100%.");
       const built = rulesFromFields(payout, chosenSchedule);
       if (!built.ok) return setError(built.error);
-      payoutRules = built.rules;
+      payoutRules = { ...built.rules, consistency };
     }
 
     const plan = text("plan") || (splitChoice !== CUSTOM_SPLIT && splitChoice !== CURRENT_SPLIT ? firmSplits?.plans[Number(splitChoice)]?.plan ?? "" : "");
@@ -178,6 +184,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         dailyLossHardBreach: hardDaily && daily !== null,
       },
       payoutRules,
+      evaluationConsistency: type === "evaluation" ? consistency : null,
       profitTarget: type === "evaluation" ? target : null,
       minTradingDaysToPass: type === "evaluation" && text("minDays") ? Number(text("minDays")) : null,
       feesPaid: fees,
@@ -229,7 +236,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
               {allowedTypes.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
             </Select>
           </Field>
-          <Field label="Plan"><Input key={`plan-${seedKey}`} name="plan" placeholder="e.g. 50K" defaultValue={seed ? seed.plan : account?.plan} /></Field>
+          <Field label="Plan" hint="Include the plan type, e.g. “Select 50K” or “LucidFlex 50K”"><Input key={`plan-${seedKey}`} name="plan" placeholder="e.g. Select 50K" defaultValue={seed ? seed.plan : account?.plan} onChange={(e) => setPlanText(e.target.value)} /></Field>
           <Field label="Trading platform"><Input name="platform" placeholder="Optional" defaultValue={account?.platform} /></Field>
           <Field label="Purchase date"><Input name="purchaseDate" type="date" defaultValue={account?.purchaseDate || today} /></Field>
           <Field label="Account size ($)"><Input key={`size-${seedKey}`} name="size" inputMode="decimal" defaultValue={seed && seed.size !== null ? dollars(seed.size) : account ? dollars(account.accountSize) : "50000"} /></Field>
@@ -340,10 +347,6 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
               <Field label="Trading days required"><Input inputMode="numeric" value={payout.requiredTradingDays} onChange={(e) => setP("requiredTradingDays", e.target.value)} /></Field>
               <Field label="Winning days required"><Input inputMode="numeric" value={payout.requiredWinningDays} onChange={(e) => setP("requiredWinningDays", e.target.value)} /></Field>
               <Field label="Winning day = at least ($)"><Input inputMode="decimal" value={payout.minWinningDayProfit} onChange={(e) => setP("minWinningDayProfit", e.target.value)} /></Field>
-              <Field label="Consistency limit (%)" hint="Largest day ÷ net profit">
-                <Input inputMode="decimal" value={payout.consistencyPct} disabled={payout.noConsistency} onChange={(e) => setP("consistencyPct", e.target.value)} />
-                <span className="flex items-center gap-1.5"><input type="checkbox" checked={payout.noConsistency} onChange={(e) => setP("noConsistency", e.target.checked)} className="size-3.5 accent-[#34D399]" /> No consistency rule</span>
-              </Field>
               <Field label="Days between payouts"><Input inputMode="numeric" value={payout.payoutFrequencyDays} onChange={(e) => setP("payoutFrequencyDays", e.target.value)} /></Field>
               <Field label="Maximum number of payouts">
                 <Input inputMode="numeric" value={payout.maxPayoutCount} disabled={payout.noMaxPayoutCount} onChange={(e) => setP("maxPayoutCount", e.target.value)} />
@@ -359,6 +362,14 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
             ) : null}
           </fieldset>
         )}
+
+        <ConsistencyPicker
+          firm={firmChoice === OTHER_FIRM ? "" : firmChoice}
+          planName={planText}
+          stage={type === "evaluation" ? "evaluation" : "funded"}
+          initial={savedConsistency === null || (account && account.type !== type) ? undefined : savedConsistency}
+          onChange={setConsistency}
+        />
 
         <Field label="Notes"><Input name="notes" placeholder="Optional" defaultValue={account?.notes} /></Field>
         {!editing && canBulk ? <Field label="Number of identical accounts" hint="Up to 50"><Input name="count" inputMode="numeric" defaultValue="1" className="max-w-32" /></Field> : null}

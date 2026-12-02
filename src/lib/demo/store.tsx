@@ -187,6 +187,7 @@ function draftToTemplate(draft: AccountDraft): Omit<Account, "id" | "updatedAt">
     payoutRules: draft.payoutRules,
     profitTarget: draft.profitTarget,
     minTradingDaysToPass: draft.minTradingDaysToPass,
+    evaluationConsistency: draft.type === "evaluation" ? (draft.evaluationConsistency ?? null) : null,
     feesPaid: draft.feesPaid,
     ruleVersionId: draft.ruleVersionId ?? null,
     failed: false,

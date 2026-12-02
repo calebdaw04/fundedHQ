@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, Copy, MoreHorizontal, Plus, Settings2, Trash2, Upload, Wallet, PencilLine, XCircle } from "lucide-react";
 import { AccountForm } from "./account-form";
+import { effectiveConsistency } from "@/lib/firm-consistency";
 import { useWorkspace } from "@/lib/workspace/context";
 import type { ActionResult } from "@/lib/validation/result";
 import { TYPE_LABEL, type DerivedAccount } from "@/lib/demo/model";
@@ -98,7 +99,7 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
         <EmptyState title="No accounts" body={mode === "demo" ? "Add a simulated account to see drawdown and payout calculations." : "Add your first account to start tracking drawdown, payouts and consistency."} action={<Button onClick={() => setModal({ kind: "add" })}><Plus /> Add accounts</Button>} />
       ) : (
         <Card className="relative overflow-x-auto">
-          <table className="w-full min-w-[960px] text-sm">
+          <table className="w-full min-w-[1040px] text-sm">
             <thead className="border-b border-line text-left text-xs text-subtle">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Account</th>
@@ -108,6 +109,7 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
                 <th className="px-3 py-2.5 text-right font-medium">P&amp;L</th>
                 <th className="px-3 py-2.5 font-medium">Drawdown</th>
                 <th className="px-3 py-2.5 text-right font-medium">Days</th>
+                <th className="px-3 py-2.5 font-medium">Consistency</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
                 <th className="px-3 py-2.5 font-medium">Updated</th>
                 <th className="px-2 py-2.5"><span className="sr-only">Actions</span></th>
@@ -126,6 +128,7 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
                   <td className="px-3 py-3 text-right"><Pnl cents={d.accountPnl} whole={false} /></td>
                   <td className="px-3 py-3"><DrawdownCell dd={d.drawdown} /></td>
                   <td className="num px-3 py-3 text-right text-muted">{d.tradingDays}<span className="text-subtle"> / {d.winningDays}W</span></td>
+                  <td className="px-3 py-3"><ConsistencyCell account={d.account} /></td>
                   <td className="px-3 py-3">
                     <AccountStatusBadge status={d.status} />
                     {d.breachReason ? (
@@ -172,6 +175,18 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
           </DialogContent>
         ) : null}
       </Dialog>
+    </div>
+  );
+}
+
+/** The account's consistency limit: saved on the account, or the firm's published one. */
+function ConsistencyCell({ account }: { account: DerivedAccount["account"] }) {
+  const c = effectiveConsistency(account);
+  if (c.kind === "unknown") return <span className="text-xs text-subtle">Not set</span>;
+  return (
+    <div>
+      <span className={c.kind === "none" ? "text-muted" : "num"}>{c.kind === "none" ? "No rule" : `${c.bps / 100}%`}</span>
+      {c.from === "firm" ? <div className="text-[11px] text-subtle">Firm’s published rule</div> : null}
     </div>
   );
 }
