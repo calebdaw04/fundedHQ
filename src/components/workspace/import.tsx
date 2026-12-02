@@ -11,6 +11,7 @@ import {
   detectDateFormat,
   guessMapping,
   missingColumns,
+  normalizeTradovatePerformance,
   parseCsv,
   planImport,
   type ColumnMapping,
@@ -56,6 +57,7 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
   const [file, setFile] = React.useState<{ name: string; csv: ParsedCsv } | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [mapping, setMapping] = React.useState<ColumnMapping | null>(null);
+  const [recognised, setRecognised] = React.useState<string | null>(null);
   const [dateFormat, setDateFormat] = React.useState<DateFormat>("mdy");
   const [ambiguous, setAmbiguous] = React.useState(false);
   const [replace, setReplace] = React.useState(false);
@@ -78,7 +80,12 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
     if (!f) return;
     if (f.size > IMPORT_LIMITS.maxBytes) return setFileError(`That file is ${(f.size / 1_000_000).toFixed(1)} MB. Import files up to ${IMPORT_LIMITS.maxBytes / 1_000_000} MB.`);
     try {
-      const csv = parseCsv(await f.text());
+      const raw = parseCsv(await f.text());
+      // Tradovate's Performance export is recognised and its columns filled in automatically.
+      const tradovate = normalizeTradovatePerformance(raw);
+      const csv = tradovate ?? raw;
+      setRecognised(tradovate ? "Tradovate" : null);
+      if (tradovate && !platformChoice) setPlatformChoice("Tradovate");
       const m = guessMapping(csv.headers);
       const detected = detectDateFormat(csv.rows.slice(0, 200).map((r) => (m.date === null ? "" : r[m.date] ?? "")));
       setFile({ name: f.name, csv });
@@ -178,6 +185,12 @@ export function ImportView({ initialAccountId }: { initialAccountId?: string }) 
             <span className="text-xs text-subtle">{file.csv.rows.length.toLocaleString()} rows · {file.csv.headers.length} columns</span>
           </CardHeader>
           <CardBody className="space-y-4">
+            {recognised ? (
+              <p role="status" className="rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-sm">
+                Recognised a {recognised} Performance export, so the columns below are filled in for you. Each row is one closed trade, dated by when it closed (in your Tradovate time zone).
+                This file doesn’t include commissions; add them as expenses or use Tradovate’s Cash History if you want net figures.
+              </p>
+            ) : null}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Field label="Each row is">
                 <Select value={mapping.kind} onChange={(e) => setMapping({ ...mapping, kind: e.target.value as ColumnMapping["kind"] })}>

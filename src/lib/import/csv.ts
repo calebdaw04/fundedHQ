@@ -334,3 +334,43 @@ export function planImport(
         };
   return { rows, payload, counts };
 }
+
+/* ------------------------------------------------------------------------ */
+/* Tradovate Performance export                                             */
+/* ------------------------------------------------------------------------ */
+
+const TV_TS = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/;
+
+function tvTime(v: string): number | null {
+  const m = TV_TS.exec(v.trim());
+  if (!m) return null;
+  return Date.UTC(Number(m[3]), Number(m[1]) - 1, Number(m[2]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0));
+}
+
+/**
+ * Recognises Tradovate's Performance export (one row per closed trade, with buyFillId,
+ * sellFillId, qty, pnl, boughtTimestamp and soldTimestamp, timestamps as MM/DD/YYYY
+ * HH:mm:ss) and rewrites it into plain columns the importer already understands:
+ * the close date and time, side (bought first = long), quantity, P&L and a trade ID
+ * made from the two fill IDs, so re-importing the same file skips trades already in.
+ * Returns null for any other file.
+ */
+export function normalizeTradovatePerformance(csv: ParsedCsv): ParsedCsv | null {
+  const idx = (name: string) => csv.headers.findIndex((h) => h.trim().toLowerCase() === name);
+  const col = { symbol: idx("symbol"), qty: idx("qty"), pnl: idx("pnl"), buyId: idx("buyfillid"), sellId: idx("sellfillid"), bought: idx("boughttimestamp"), sold: idx("soldtimestamp") };
+  if (Object.values(col).some((i) => i === -1)) return null;
+  const rows = csv.rows.map((r) => {
+    const bought = r[col.bought] ?? "";
+    const sold = r[col.sold] ?? "";
+    const tb = tvTime(bought);
+    const ts = tvTime(sold);
+    const long = tb !== null && ts !== null ? tb <= ts : true;
+    const entry = long ? bought : sold;
+    const exit = long ? sold : bought;
+    // Tradovate writes MM/DD/YYYY; the close date is passed on as YYYY-MM-DD so it can't be misread.
+    const m = TV_TS.exec(exit.trim());
+    const closeDate = m ? `${m[3]}-${m[1]!.padStart(2, "0")}-${m[2]!.padStart(2, "0")}` : exit.trim().split(/[ T]/)[0] ?? "";
+    return [closeDate, r[col.symbol] ?? "", long ? "Long" : "Short", r[col.qty] ?? "", r[col.pnl] ?? "", `${r[col.buyId] ?? ""}-${r[col.sellId] ?? ""}`, entry, exit];
+  });
+  return { headers: ["Close date", "Symbol", "Side", "Qty", "P&L", "Trade ID", "Entry time", "Exit time"], rows, delimiter: csv.delimiter };
+}
