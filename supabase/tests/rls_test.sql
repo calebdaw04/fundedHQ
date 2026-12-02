@@ -128,11 +128,12 @@ insert into public.rule_versions (firm_id, account_type, version, effective_date
 select pg_temp.must_fail('marking a rule verified without a source',
   $q$insert into public.rule_versions (firm_id, account_type, version, effective_date, verification) select id, 'evaluation', 3, '2026-07-01', 'verified' from public.prop_firms where slug = 'topstep'$q$);
 select pg_temp.as_user(null);
-select pg_temp.must_equal('visitors see published rule versions only', (select count(*) from public.rule_versions), 1);
+select pg_temp.must_equal('visitors see published rule versions only', (select count(*) from public.rule_versions where plan_id is null), 1);
+select pg_temp.must_equal('visitors see the published firm rule templates', (select count(*) from public.rule_versions where plan_id is not null and status = 'published' and verification = 'verified' and source_url like 'https://%'), (select count(*) from public.rule_versions where plan_id is not null));
 
 -- Rule templates: only admins write; users read published; accounts can pin a version --
 select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
-select pg_temp.must_equal('signed-in users see published rule versions only', (select count(*) from public.rule_versions), 1);
+select pg_temp.must_equal('signed-in users see published rule versions only', (select count(*) from public.rule_versions where plan_id is null), 1);
 select pg_temp.must_fail('a regular user adding a rule version',
   $q$insert into public.rule_versions (firm_id, account_type, version, effective_date) select id, 'evaluation', 9, '2026-07-01' from public.prop_firms where slug = 'topstep'$q$);
 select pg_temp.must_fail('a regular user adding a plan',
@@ -147,7 +148,7 @@ insert into public.rule_versions (id, firm_id, plan_id, account_type, version, e
   select '33333333-3333-3333-3333-333333333333', id, '22222222-2222-2222-2222-222222222222', 'evaluation', 1, '2026-09-01',
          '{"method":"eod_trailing","maxDrawdown":200000}', 'https://example.com/rules', '2026-11-30', 'verified'
   from public.prop_firms where slug = 'topstep';
-select pg_temp.must_equal('admins see drafts too', (select count(*) from public.rule_versions), 3);
+select pg_temp.must_equal('admins see drafts too', (select count(*) from public.rule_versions where plan_id is null or id = '33333333-3333-3333-3333-333333333333'), 3);
 update public.rule_versions set status = 'published' where id = '33333333-3333-3333-3333-333333333333';
 select pg_temp.must_fail('a source that isn''t https', $q$update public.rule_versions set source_url = 'http://example.com' where id = '33333333-3333-3333-3333-333333333333'$q$);
 select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
