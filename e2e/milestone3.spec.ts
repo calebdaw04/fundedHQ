@@ -2,17 +2,27 @@ import { expect, test } from "@playwright/test";
 import { openSection } from "./helpers";
 
 test.describe("firm rules and templates (demo)", () => {
-  test("Firm Rules shows the fictional template with its label and history", async ({ page }) => {
+  test("Firm Rules search shows a firm's templates with label and history", async ({ page }) => {
     await page.goto("/demo/rules");
     await expect(page.getByRole("heading", { name: "Firm Rules" })).toBeVisible();
+    // Nothing is listed until the trader searches.
+    await expect(page.getByText("Fictional demo template")).toHaveCount(0);
+    await expect(page.getByText("Consistency rules")).toHaveCount(0);
+    await expect(page.getByText("Published profit splits")).toHaveCount(0);
+    const search = page.getByRole("searchbox", { name: "Search prop firms" });
+    await search.fill("demo futures");
+    await page.getByRole("button", { name: /Demo Futures Co\. \(fictional\)/ }).click();
     await expect(page.getByText("Fictional demo template").first()).toBeVisible();
     await expect(page.getByText(/Invented for the demo/).first()).toBeVisible();
     await expect(page.getByText(/Earlier versions/)).toBeVisible();
-    await page.getByRole("button", { name: "Alpha Funded" }).click();
-    await expect(page.getByText(/No rule templates have been published for Alpha Funded/)).toHaveCount(0);
+    // Enter picks the first match.
+    await search.fill("alpha fun");
+    await search.press("Enter");
+    await expect(page.getByRole("heading", { name: "Alpha Funded" })).toBeVisible();
     await expect(page.getByText("Futures Flex 50K").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Consistency rules" }).or(page.getByText("Consistency rules"))).toBeVisible();
-    await expect(page.getByText("Published profit splits")).toBeVisible();
+    // A firm with nothing on file says so instead of inventing rules.
+    await search.fill("zzz unknown firm");
+    await expect(page.getByText(/No rules on file for “zzz unknown firm”/)).toBeVisible();
   });
 
   test("adding an account from a template fills its rules and links the version", async ({ page }) => {

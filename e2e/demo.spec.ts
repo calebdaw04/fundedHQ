@@ -30,10 +30,9 @@ test.describe("demo workspace", () => {
 
   test("payouts show the profit split and the amount received", async ({ page }) => {
     await page.goto("/demo/payouts");
-    // No all-firms table: each account card shows its own firm's split.
+    // Firm-wide split lists were removed; each card shows the account's own split.
     await expect(page.getByText("Profit split by firm")).toHaveCount(0);
-    await expect(page.getByText("Profit split at Apex Trader Funding").first()).toBeVisible();
-    await expect(page.getByText("Profit split at Topstep")).toHaveCount(0);
+    await expect(page.getByText(/Profit split at /)).toHaveCount(0);
   });
 
   test("accounts without payout rules say eligibility can't be verified", async ({ page }) => {

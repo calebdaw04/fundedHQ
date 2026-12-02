@@ -15,8 +15,7 @@ import {
   splitScheduleOf,
   type WithdrawalScenario,
 } from "@/lib/engine";
-import { splitsForFirm } from "@/lib/firm-splits";
-import { Badge, Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
+import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { Kpi, PageHeader, EmptyState } from "@/components/app/page-header";
 import { AccountTypeBadge, PayoutBadge, Pnl } from "@/components/app/status";
 import { TYPE_SHORT } from "@/lib/demo/model";
@@ -83,7 +82,6 @@ export function PayoutsView() {
                         <span className={cn("num", p.postWithdrawal.remainingCushion <= 0 ? "text-loss" : "text-fg")}>{formatCents(p.postWithdrawal.remainingCushion)}</span>.
                       </div>
                     ) : null}
-                    <FirmSplitNote firm={d.account.firm} />
                     <ul className="divide-y divide-line rounded-md border border-line">
                       {p.checks.map((c) => (
                         <li key={c.key} className="flex items-start gap-2.5 px-3 py-2 text-sm">
@@ -104,31 +102,6 @@ export function PayoutsView() {
 
         </>
       )}
-    </div>
-  );
-}
-
-/** The published profit split for this account's own firm, with its source. */
-function FirmSplitNote({ firm }: { firm: string }) {
-  const f = splitsForFirm(firm);
-  if (!f) return null;
-  return (
-    <div className="rounded-md border border-line px-3 py-2.5 text-xs">
-      <div className="mb-1.5 font-medium text-fg">Profit split at {f.firm}</div>
-      <ul className="space-y-1">
-        {f.plans.map((plan) => (
-          <li key={plan.plan} className="flex flex-wrap justify-between gap-x-4 text-muted">
-            <span>{plan.plan}</span>
-            <span className="num text-fg">{describeSplit(plan.schedule)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-2 text-[11px] text-subtle">
-        <a href={f.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">{f.source.label}</a>{" "}
-        <Badge tone={f.source.kind === "official" ? "accent" : "warn"}>{f.source.kind === "official" ? "Official" : "Third-party"}</Badge>{" "}
-        · checked {f.checkedOn}
-        {f.caveat ? <div className="mt-1 text-warn">{f.caveat}</div> : null}
-      </div>
     </div>
   );
 }
