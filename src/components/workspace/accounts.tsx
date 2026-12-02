@@ -13,7 +13,8 @@ import { TYPE_LABEL, type DerivedAccount } from "@/lib/demo/model";
 import { describeSplit, formatCents, parseMoneyToCents, priorPayouts, splitForPayout, splitScheduleOf } from "@/lib/engine";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Card, Field, Input } from "@/components/ui/primitives";
+import { Badge, Card, Field, Input } from "@/components/ui/primitives";
+import { newerVersion, templateDifferences, type RuleTemplate } from "@/lib/rules/template";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { AccountStatusBadge, AccountTypeBadge, DrawdownCell, Pnl } from "@/components/app/status";
 import { shortDate } from "@/lib/utils";
@@ -42,7 +43,7 @@ async function run(result: Promise<ActionResult>, onError: (msg: string) => void
 
 /** `initialAdd` opens the add form, for "Add account" links (…/accounts?add=1). */
 export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
-  const { ready, derived, actions, mode, basePath, entitlements } = useWorkspace();
+  const { ready, derived, actions, mode, basePath, entitlements, ruleTemplates } = useWorkspace();
   const activeCount = derived.filter((d) => !d.account.archived).length;
   const limitReached = entitlements.accountLimit !== null && activeCount >= entitlements.accountLimit;
   const [modal, setModal] = React.useState<Modal>(initialAdd ? { kind: "add" } : null);
@@ -121,6 +122,7 @@ export function AccountsView({ initialAdd = false }: { initialAdd?: boolean }) {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 font-medium">{d.account.nickname}<AccountTypeBadge type={d.account.type} /></div>
                     <div className="text-[11px] text-subtle">{[d.account.firm, d.account.plan, d.account.identifier].filter(Boolean).join(" · ")}</div>
+                    <TemplateStatus account={d.account} templates={ruleTemplates} />
                   </td>
                   <td className="px-3 py-3 text-muted">{TYPE_LABEL[d.account.type]}</td>
                   <td className="num px-3 py-3 text-right">{formatCents(d.account.accountSize, { whole: true })}</td>
@@ -372,5 +374,23 @@ function PayoutForm({ d, onDone }: { d: DerivedAccount; onDone: () => void }) {
         </div>
       </form>
     </DialogContent>
+  );
+}
+
+/** Which rule template an account was set up from, and a warning when the firm has published a newer version. */
+function TemplateStatus({ account, templates }: { account: DerivedAccount["account"]; templates: readonly RuleTemplate[] }) {
+  if (!account.ruleVersionId) return null;
+  const pinned = templates.find((t) => t.id === account.ruleVersionId) ?? null;
+  if (!pinned) return <div className="text-[11px] text-subtle">Set up from a rules version that’s no longer published</div>;
+  const newer = newerVersion(templates, pinned);
+  const diffs = templateDifferences(pinned, account);
+  return (
+    <div className="mt-0.5 space-y-1">
+      <div className="text-[11px] text-subtle">
+        {pinned.planName} rules, version {pinned.version}
+        {diffs.length ? ` · ${diffs.length} value${diffs.length === 1 ? "" : "s"} changed from the template` : ""}
+      </div>
+      {newer ? <Badge tone="warn">Version {newer.version} published — update from Edit</Badge> : null}
+    </div>
   );
 }

@@ -34,6 +34,7 @@ test.describe("firm rules and templates (demo)", () => {
     await dialog.getByLabel("Nickname").fill("From template");
     await dialog.getByRole("button", { name: "Add accounts" }).click();
     await expect(page.getByText("From template")).toBeVisible();
+    await expect(page.getByText(/50K rules, version 2/)).toBeVisible();
   });
 
   test("the rule editor isn't available to non-admins", async ({ page }) => {
