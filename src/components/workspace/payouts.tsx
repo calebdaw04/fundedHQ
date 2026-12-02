@@ -15,7 +15,7 @@ import {
   splitScheduleOf,
   type WithdrawalScenario,
 } from "@/lib/engine";
-import { FIRM_SPLITS } from "@/lib/firm-splits";
+import { splitsForFirm } from "@/lib/firm-splits";
 import { Badge, Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/components/ui/primitives";
 import { Kpi, PageHeader, EmptyState } from "@/components/app/page-header";
 import { AccountTypeBadge, PayoutBadge, Pnl } from "@/components/app/status";
@@ -83,6 +83,7 @@ export function PayoutsView() {
                         <span className={cn("num", p.postWithdrawal.remainingCushion <= 0 ? "text-loss" : "text-fg")}>{formatCents(p.postWithdrawal.remainingCushion)}</span>.
                       </div>
                     ) : null}
+                    <FirmSplitNote firm={d.account.firm} />
                     <ul className="divide-y divide-line rounded-md border border-line">
                       {p.checks.map((c) => (
                         <li key={c.key} className="flex items-start gap-2.5 px-3 py-2 text-sm">
@@ -101,61 +102,34 @@ export function PayoutsView() {
             })}
           </div>
 
-          <FirmSplitTable />
         </>
       )}
     </div>
   );
 }
 
-/** Profit splits for the firms the trader has accounts with; other firms are left out. */
-function FirmSplitTable() {
-  const { derived } = useWorkspace();
-  const firms = new Set(derived.filter((d) => !d.account.archived).map((d) => d.account.firm));
-  const mine = FIRM_SPLITS.filter((f) => firms.has(f.firm));
-  if (mine.length === 0) return null;
+/** The published profit split for this account's own firm, with its source. */
+function FirmSplitNote({ firm }: { firm: string }) {
+  const f = splitsForFirm(firm);
+  if (!f) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Profit split by firm</CardTitle>
-        <span className="text-xs text-subtle">Your firms · checked {mine[0]?.checkedOn}</span>
-      </CardHeader>
-      <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b border-line text-left text-xs text-subtle">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Firm</th>
-              <th className="px-3 py-2.5 font-medium">Plan</th>
-              <th className="px-3 py-2.5 font-medium">You keep</th>
-              <th className="px-3 py-2.5 font-medium">Source</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {mine.map((f) =>
-              f.plans.map((plan, i) => (
-                <tr key={`${f.firm}-${plan.plan}`}>
-                  <td className="px-4 py-2.5 font-medium">{i === 0 ? f.firm : ""}</td>
-                  <td className="px-3 py-2.5 text-muted">{plan.plan}{plan.note ? <div className="text-[11px] text-subtle">{plan.note}</div> : null}</td>
-                  <td className="num px-3 py-2.5">{describeSplit(plan.schedule)}</td>
-                  <td className="px-3 py-2.5 text-xs">
-                    {i === 0 ? (
-                      <>
-                        <a href={f.source.url} target="_blank" rel="noreferrer" className="text-muted underline underline-offset-2 hover:text-fg">{f.source.label}</a>{" "}
-                        <Badge tone={f.source.kind === "official" ? "accent" : "warn"}>{f.source.kind === "official" ? "Official" : "Third-party"}</Badge>
-                        {f.caveat ? <div className="mt-1 text-[11px] text-warn">{f.caveat}</div> : null}
-                      </>
-                    ) : null}
-                  </td>
-                </tr>
-              )),
-            )}
-          </tbody>
-        </table>
+    <div className="rounded-md border border-line px-3 py-2.5 text-xs">
+      <div className="mb-1.5 font-medium text-fg">Profit split at {f.firm}</div>
+      <ul className="space-y-1">
+        {f.plans.map((plan) => (
+          <li key={plan.plan} className="flex flex-wrap justify-between gap-x-4 text-muted">
+            <span>{plan.plan}</span>
+            <span className="num text-fg">{describeSplit(plan.schedule)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 text-[11px] text-subtle">
+        <a href={f.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">{f.source.label}</a>{" "}
+        <Badge tone={f.source.kind === "official" ? "accent" : "warn"}>{f.source.kind === "official" ? "Official" : "Third-party"}</Badge>{" "}
+        · checked {f.checkedOn}
+        {f.caveat ? <div className="mt-1 text-warn">{f.caveat}</div> : null}
       </div>
-      <p className="border-t border-line px-4 py-3 text-[11px] text-subtle">
-        Splits change often and can depend on when you bought the account. Third-party figures come from review sites; confirm them in your firm’s dashboard. Each account keeps its own split, so you can override it.
-      </p>
-    </Card>
+    </div>
   );
 }
 

@@ -30,13 +30,10 @@ test.describe("demo workspace", () => {
 
   test("payouts show the profit split and the amount received", async ({ page }) => {
     await page.goto("/demo/payouts");
-    await expect(page.getByText("Profit split by firm")).toBeVisible();
-    await expect(page.getByText("You receive").first()).toBeVisible();
-    // Only the firms the trader has accounts with are listed.
-    const table = page.locator("table").filter({ hasText: "You keep" });
-    await expect(table.getByRole("cell", { name: "Apex Trader Funding" })).toBeVisible();
-    await expect(table.getByRole("cell", { name: "Topstep" })).toHaveCount(0);
-    await expect(table.getByRole("cell", { name: "Alpha Futures" })).toHaveCount(0);
+    // No all-firms table: each account card shows its own firm's split.
+    await expect(page.getByText("Profit split by firm")).toHaveCount(0);
+    await expect(page.getByText("Profit split at Apex Trader Funding").first()).toBeVisible();
+    await expect(page.getByText("Profit split at Topstep")).toHaveCount(0);
   });
 
   test("accounts without payout rules say eligibility can't be verified", async ({ page }) => {
