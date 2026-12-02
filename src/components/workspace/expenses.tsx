@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useWorkspace } from "@/lib/workspace/context";
 import { cashflow, centsToCsv, firmLifetime, toCsv, UNLINKED, type CashflowGroup, type FirmLifetime } from "@/lib/analytics";
 import { addDays, formatBps, formatCents, parseMoneyToCents, type IsoDate } from "@/lib/engine";
 import { EXPENSE_CATEGORIES, EXPENSE_LABEL, type Expense, type ExpenseCategory } from "@/lib/demo/model";
+import { FIRM_OPTIONS } from "@/lib/site";
 import type { ExpenseInput } from "@/lib/validation/expense";
 import type { ActionResult } from "@/lib/validation/result";
 import { Button } from "@/components/ui/button";
@@ -29,7 +31,7 @@ function rangeFrom(today: IsoDate, r: Range): IsoDate | null {
 type Modal = { kind: "add" } | { kind: "edit"; expense: Expense } | { kind: "delete"; expense: Expense } | null;
 
 export function ExpensesView() {
-  const { ready, derived, expenses, today, actions } = useWorkspace();
+  const { ready, derived, expenses, receivedPayouts, today, actions, basePath, mode } = useWorkspace();
   const [range, setRange] = React.useState<Range>("all");
   const [category, setCategory] = React.useState<ExpenseCategory | "">("");
   const [firm, setFirm] = React.useState("");
@@ -38,13 +40,13 @@ export function ExpensesView() {
   const from = ready ? rangeFrom(today, range) : null;
   const names = React.useMemo(() => new Map(derived.map((d) => [d.account.id, d.account.nickname])), [derived]);
 
-  const cf = React.useMemo(() => (ready ? cashflow(derived, expenses, { from, to: today, includeUnlinkedCosts: true }) : null), [ready, derived, expenses, from, today]);
+  const cf = React.useMemo(() => (ready ? cashflow(derived, expenses, { from, to: today, includeUnlinkedCosts: true, receivedPayouts }) : null), [ready, derived, expenses, receivedPayouts, from, today]);
   const firmOf = React.useMemo(() => new Map(derived.map((d) => [d.account.id, d.account.firm])), [derived]);
-  const lifetime = React.useMemo(() => (ready ? firmLifetime(derived, expenses) : []), [ready, derived, expenses]);
+  const lifetime = React.useMemo(() => (ready ? firmLifetime(derived, expenses, receivedPayouts) : []), [ready, derived, expenses, receivedPayouts]);
   const list = React.useMemo(
     () =>
       expenses
-        .filter((e) => (!from || e.date >= from) && (!category || e.category === category) && (!firm || (e.accountId !== null && firmOf.get(e.accountId) === firm)))
+        .filter((e) => (!from || e.date >= from) && (!category || e.category === category) && (!firm || (e.accountId !== null ? firmOf.get(e.accountId) : e.firm) === firm))
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
     [expenses, from, category, firm, firmOf],
   );
@@ -104,7 +106,28 @@ export function ExpensesView() {
             ) : null}
           </section>
 
-          <FirmLifetimeCard firms={lifetime} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+          <FirmLifetimeCard firms={lifetime} forwardingHref={mode === "live" ? `${basePath}/settings#forwarding` : null} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+
+          {receivedPayouts.length ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Payouts received outside your accounts</CardTitle>
+                <span className="text-xs text-subtle">Read from forwarded payout emails · counted in cash received</span>
+              </CardHeader>
+              <ul className="divide-y divide-line text-sm">
+                {[...receivedPayouts].sort((a, b) => (a.date < b.date ? 1 : -1)).map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                    <div>
+                      <div>{r.firm} · <span className="num">{formatCents(r.amount)}</span></div>
+                      <div className="text-[11px] text-subtle">{shortDate(r.date)} {r.date.slice(0, 4)}{r.note ? ` · ${r.note}` : ""}</div>
+                    </div>
+                    <Button variant="ghost" size="icon" aria-label={`Delete ${r.firm} payout on ${r.date}`} onClick={() => void actions.removeReceivedPayout(r.id).then((res) => { if (!res.ok) setNotice(res.error); })}><Trash2 /></Button>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t border-line px-4 py-3 text-[11px] text-subtle">If you also recorded one of these payouts on an account, delete one of the two so it isn’t counted twice.</p>
+            </Card>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Card id="expense-list">
@@ -146,7 +169,10 @@ export function ExpensesView() {
                             <div>{EXPENSE_LABEL[e.category]}</div>
                             {e.description ? <div className="text-[11px] text-subtle">{e.description}</div> : null}
                           </td>
-                          <td className="px-2 py-2 text-muted">{e.accountId ? names.get(e.accountId) ?? "Deleted account" : "—"}</td>
+                          <td className="px-2 py-2 text-muted">
+                            {e.accountId ? names.get(e.accountId) ?? "Deleted account" : e.firm ?? "—"}
+                            {e.source === "email" ? <div className="text-[11px] text-subtle">From a forwarded email</div> : null}
+                          </td>
                           <td className="num px-2 py-2 text-right">{formatCents(e.amount)}</td>
                           <td className="whitespace-nowrap px-2 py-2 text-right">
                             <Button variant="ghost" size="icon" aria-label={`Edit ${EXPENSE_LABEL[e.category]} on ${e.date}`} onClick={() => setModal({ kind: "edit", expense: e })}><Pencil /></Button>
@@ -212,7 +238,7 @@ export function ExpensesView() {
 }
 
 /** Lifetime spend and payouts at each prop firm the trader has accounts with. */
-function FirmLifetimeCard({ firms, onShowExpenses }: { firms: FirmLifetime[]; onShowExpenses: (firm: string) => void }) {
+function FirmLifetimeCard({ firms, forwardingHref, onShowExpenses }: { firms: FirmLifetime[]; forwardingHref: string | null; onShowExpenses: (firm: string) => void }) {
   if (firms.length === 0) return null;
   const estimated = firms.reduce((s, f) => s + f.estimatedPayouts, 0);
   const unknown = firms.reduce((s, f) => s + f.unknownPayouts, 0);
@@ -251,7 +277,7 @@ function FirmLifetimeCard({ firms, onShowExpenses }: { firms: FirmLifetime[]; on
                 <td className="num px-2 py-2.5 text-right font-medium">{formatCents(f.totalSpent, { whole: true })}</td>
                 <td className="num px-2 py-2.5 text-right">
                   {formatCents(f.cashReceived, { whole: true })}
-                  <div className="text-[11px] text-subtle">{f.payoutCount} payout{f.payoutCount === 1 ? "" : "s"}{f.estimatedPayouts ? " · includes estimates" : ""}</div>
+                  <div className="text-[11px] text-subtle">{f.payoutCount} payout{f.payoutCount === 1 ? "" : "s"}{f.emailPayouts ? ` · ${f.emailPayouts} from emails` : ""}{f.estimatedPayouts ? " · includes estimates" : ""}</div>
                 </td>
                 <td className="px-4 py-2.5 text-right"><Pnl cents={f.net} /></td>
               </tr>
@@ -260,9 +286,10 @@ function FirmLifetimeCard({ firms, onShowExpenses }: { firms: FirmLifetime[]; on
         </table>
       </div>
       <p className="border-t border-line px-4 py-3 text-[11px] text-subtle">
-        Fees count when they’re linked to one of the firm’s accounts; costs not linked to an account aren’t tied to a firm. Payouts received are the cash you got after the split
+        Fees count when they’re linked to one of the firm’s accounts or tagged with the firm; other costs aren’t tied to a firm. Payouts received are the cash you got after the split
         {estimated ? "; where the net amount wasn’t recorded it’s worked out from the account’s split (an estimate)" : ""}.
         {unknown ? ` ${unknown} payout${unknown === 1 ? " has" : "s have"} no cash amount or split on file and ${unknown === 1 ? "isn’t" : "aren’t"} counted.` : ""} Click a firm to see its expenses.
+        {forwardingHref ? <> <Link href={forwardingHref} className="underline underline-offset-2 hover:text-fg">Forward your firm emails</Link> to fill this in automatically.</> : null}
       </p>
     </Card>
   );
@@ -298,6 +325,8 @@ function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: () => voi
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const accounts = derived.filter((d) => !d.account.archived || d.account.id === expense?.accountId);
+  const [accountId, setAccountId] = React.useState(expense?.accountId ?? "");
+  const firms = React.useMemo(() => [...new Set([...FIRM_OPTIONS, ...derived.map((d) => d.account.firm), ...(expense?.firm ? [expense.firm] : [])])].sort((a, b) => a.localeCompare(b)), [derived, expense?.firm]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -312,6 +341,7 @@ function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: () => voi
       description: String(f.get("description") ?? "").trim(),
       amount,
       accountId: String(f.get("accountId") ?? "") || null,
+      firm: String(f.get("accountId") ?? "") ? null : String(f.get("firm") ?? "") || null,
     };
     setPending(true);
     setError(null);
@@ -333,11 +363,19 @@ function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: () => voi
             </Select>
           </Field>
           <Field label="Account" hint="Optional">
-            <Select name="accountId" defaultValue={expense?.accountId ?? ""}>
+            <Select name="accountId" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="">Not linked to an account</option>
               {accounts.map((d) => <option key={d.account.id} value={d.account.id}>{d.account.nickname} · {d.account.firm}</option>)}
             </Select>
           </Field>
+          {accountId === "" ? (
+            <Field label="Prop firm" hint="Optional · counts it in that firm’s lifetime totals">
+              <Select name="firm" defaultValue={expense?.firm ?? ""}>
+                <option value="">No firm</option>
+                {firms.map((f) => <option key={f} value={f}>{f}</option>)}
+              </Select>
+            </Field>
+          ) : null}
         </div>
         <Field label="Description" hint="Optional"><Input name="description" maxLength={200} defaultValue={expense?.description ?? ""} placeholder="e.g. 50K reset" /></Field>
         {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}

@@ -1,5 +1,5 @@
 import type { DataSource, DayRecord, IsoDate, PayoutRecord, PayoutRuleSet } from "@/lib/engine";
-import { ACCOUNT_FEE_CATEGORIES, feesByAccount, type Account, type Expense, type ExpenseCategory } from "@/lib/demo/model";
+import { ACCOUNT_FEE_CATEGORIES, feesByAccount, type Account, type Expense, type ExpenseCategory, type ReceivedPayout } from "@/lib/demo/model";
 import { evaluationConsistencySchema, payoutRulesSchema, type AccountDraft } from "@/lib/validation/account";
 import { readStoredDrawdown } from "@/lib/validation/rules";
 import type { RuleTemplate } from "@/lib/rules/template";
@@ -66,12 +66,27 @@ export interface ExpenseRow {
   description: string | null;
   amount_cents: number;
   incurred_on: string;
+  firm_name?: string | null;
+  source?: "manual" | "email" | null;
+}
+
+export interface ReceivedPayoutRow {
+  id: string;
+  firm_name: string;
+  received_on: string;
+  amount_cents: number;
+  source: "manual" | "email";
+  note: string | null;
+}
+
+export function receivedPayoutFromRow(r: ReceivedPayoutRow): ReceivedPayout {
+  return { id: r.id, date: r.received_on, firm: r.firm_name, amount: r.amount_cents, source: r.source, note: r.note ?? "" };
 }
 
 export { ACCOUNT_FEE_CATEGORIES };
 
 export function expenseFromRow(e: ExpenseRow): Expense {
-  return { id: e.id, date: e.incurred_on, category: e.category, description: e.description ?? "", amount: e.amount_cents, accountId: e.account_id };
+  return { id: e.id, date: e.incurred_on, category: e.category, description: e.description ?? "", amount: e.amount_cents, accountId: e.account_id, firm: e.firm_name ?? null, source: e.source ?? "manual" };
 }
 
 const SOURCE_PRIORITY: Record<DataSource, number> = { integration: 3, csv_import: 2, manual: 1, demo: 0 };

@@ -78,6 +78,20 @@ export interface Expense {
   amount: Cents;
   /** The account this cost belongs to, if any. */
   accountId: string | null;
+  /** The prop firm this cost belongs to when it isn't linked to an account. */
+  firm?: string | null;
+  /** "email" when it was read from a forwarded firm email. */
+  source?: "manual" | "email";
+}
+
+/** Cash received from a firm that isn't recorded on an account (e.g. read from a payout email). */
+export interface ReceivedPayout {
+  id: string;
+  date: IsoDate;
+  firm: string;
+  amount: Cents;
+  source: "manual" | "email";
+  note: string;
 }
 
 /** True when the expense is one of an existing account's fees (counted in that account's fees paid). */

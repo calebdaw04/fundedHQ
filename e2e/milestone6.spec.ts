@@ -94,3 +94,10 @@ test.describe("Tradovate connection (switched off without credentials)", () => {
     expect(res.status()).toBe(401);
   });
 });
+
+test.describe("forwarded firm emails (switched off without Resend receiving)", () => {
+  test("the webhook refuses requests until it's set up and signed", async ({ request }) => {
+    const res = await request.post("/api/inbound/email", { data: { type: "email.received", data: { email_id: "x" } } });
+    expect([401, 503]).toContain(res.status());
+  });
+});

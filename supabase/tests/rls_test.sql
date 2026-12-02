@@ -223,6 +223,29 @@ select pg_temp.as_user(null);
 select pg_temp.must_fail_with('visitors can''t read links', 'permission denied', $q$select * from public.integration_account_links$q$);
 reset role;
 
+-- Forwarded firm emails: addresses and the email log are written by the server only ----
+reset role;
+insert into public.inbound_addresses (user_id, token) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'abcdefghijklmnopqrstuvwx');
+insert into public.inbound_emails (id, user_id, provider_email_id, received_at, kind, status) values ('55555555-5555-5555-5555-555555555555', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'em_1', now(), 'fee', 'added');
+insert into public.received_payouts (user_id, firm_name, received_on, amount_cents, source) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Topstep', '2026-11-01', 50000, 'email');
+select pg_temp.as_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select pg_temp.must_equal('users see their own forwarding address, emails and received payouts',
+  (select count(*) from public.inbound_addresses) + (select count(*) from public.inbound_emails) + (select count(*) from public.received_payouts), 3);
+select pg_temp.must_fail_with('users can''t choose their own forwarding address', 'permission denied', $q$update public.inbound_addresses set token = 'zzzzzzzzzzzzzzzzzzzzzzzz'$q$);
+select pg_temp.must_fail_with('users can''t write to the email log', 'permission denied', $q$insert into public.inbound_emails (user_id, provider_email_id, received_at, kind, status) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'em_2', now(), 'fee', 'added')$q$);
+select pg_temp.must_fail('users can''t add received payouts for someone else',
+  $q$insert into public.received_payouts (user_id, firm_name, received_on, amount_cents) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Topstep', '2026-11-01', 100)$q$);
+delete from public.inbound_emails where id = '55555555-5555-5555-5555-555555555555';
+select pg_temp.must_equal('users can clear their email log', (select count(*) from public.inbound_emails), 0);
+reset role;
+select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select pg_temp.must_equal('other users'' forwarding data is hidden',
+  (select count(*) from public.inbound_addresses) + (select count(*) from public.received_payouts), 0);
+reset role;
+select pg_temp.as_user(null);
+select pg_temp.must_fail_with('visitors can''t read forwarding addresses', 'permission denied', $q$select * from public.inbound_addresses$q$);
+reset role;
+
 -- Deleting an account keeps its expenses; deleting the user removes everything ------
 select pg_temp.as_user('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
 delete from public.trading_accounts where id = '11111111-1111-1111-1111-111111111111';

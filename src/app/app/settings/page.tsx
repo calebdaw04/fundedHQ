@@ -6,6 +6,9 @@ import { PageHeader } from "@/components/app/page-header";
 import { SettingsForms } from "./settings-forms";
 import { Connections, type TradovateLinkView } from "./connections";
 import { isTradovateConfigured } from "@/lib/integrations/tradovate/config.server";
+import { inboundAddress, inboundConfig } from "@/lib/inbound/config.server";
+import { FIRM_EMAIL_IDENTITIES } from "@/lib/inbound/parse";
+import { Forwarding, type ForwardedEmailView } from "./forwarding";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -22,11 +25,27 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .select("display_name, caution_at_or_below_bps, high_risk_below_bps, timezone")
     .eq("id", data.user.id)
     .maybeSingle();
-  const [{ data: conn }, { data: links }, { data: accounts }] = await Promise.all([
+  const inbound = inboundConfig();
+  const [{ data: conn }, { data: links }, { data: accounts }, { data: forwarding }, { data: forwarded }] = await Promise.all([
     supabase.from("integration_connections").select("status, last_synced_at, last_error").eq("provider", "tradovate").maybeSingle(),
     supabase.from("integration_account_links").select("id, provider_account_name, environment, trading_account_id, last_balance_cents, last_synced_at").order("provider_account_name"),
     supabase.from("trading_accounts").select("id, nickname, firm_name").is("archived_at", null).order("nickname"),
+    // These tables come with the email forwarding migration; before it runs they're just empty.
+    supabase.from("inbound_addresses").select("token").maybeSingle(),
+    supabase.from("inbound_emails").select("id, received_at, subject, firm_name, kind, category, amount_cents, status, note").order("received_at", { ascending: false }).limit(25),
   ]);
+  const token = (forwarding as { token: string } | null)?.token ?? null;
+  const forwardedViews: ForwardedEmailView[] = ((forwarded ?? []) as Record<string, unknown>[]).map((e) => ({
+    id: e.id as string,
+    receivedAt: e.received_at as string,
+    subject: (e.subject as string | null) ?? null,
+    firm: (e.firm_name as string | null) ?? null,
+    kind: e.kind as ForwardedEmailView["kind"],
+    category: (e.category as ForwardedEmailView["category"]) ?? null,
+    amountCents: (e.amount_cents as number | null) ?? null,
+    status: e.status as ForwardedEmailView["status"],
+    note: (e.note as string | null) ?? null,
+  }));
   const linkViews: TradovateLinkView[] = ((links ?? []) as Record<string, unknown>[]).map((l) => ({
     id: l.id as string,
     name: l.provider_account_name as string,
@@ -37,7 +56,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }));
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Your profile, connected platforms, data export and account deletion." />
+      <PageHeader title="Settings" description="Your profile, connected platforms, forwarded firm emails, data export and account deletion." />
       <SettingsForms
         email={data.user.email ?? ""}
         displayName={(profile?.display_name as string | null) ?? ""}
@@ -53,6 +72,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         links={linkViews}
         accounts={((accounts ?? []) as { id: string; nickname: string; firm_name: string }[]).map((a) => ({ id: a.id, label: `${a.nickname} (${a.firm_name})` }))}
         notice={typeof tradovate === "string" ? tradovate.slice(0, 20) : null}
+      />
+      <Forwarding
+        available={inbound !== null}
+        address={inbound && token ? inboundAddress(token, inbound.domain) : null}
+        emails={forwardedViews}
+        firmDomains={FIRM_EMAIL_IDENTITIES.map((f) => f.domains[0]!)}
       />
     </div>
   );

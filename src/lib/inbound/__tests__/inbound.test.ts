@@ -1,0 +1,80 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { htmlToText, parseFirmEmail, pickAmount, tokenFromRecipients } from "@/lib/inbound/parse";
+import { verifySvix } from "@/lib/inbound/svix";
+
+const email = (from: string, subject: string, text: string, html = "") => ({ from, subject, text, html });
+
+describe("reading forwarded firm emails", () => {
+  it("records an evaluation receipt from the firm's own domain", () => {
+    const p = parseFirmEmail(email("billing@topstep.com", "Your Topstep receipt", "Trading Combine 50K\nSubtotal $49.00\nTotal $49.00"));
+    expect(p).toMatchObject({ kind: "fee", firm: "Topstep", category: "evaluation_fee", amount: 4_900, confident: true });
+  });
+
+  it("knows activation and reset fees", () => {
+    expect(parseFirmEmail(email("no-reply@mail.apextraderfunding.com", "Order confirmation", "PA Activation Fee - 50K\nTotal: $85.00"))).toMatchObject({ category: "activation_fee", amount: 8_500, firm: "Apex Trader Funding" });
+    expect(parseFirmEmail(email("support@tradeify.co", "Payment receipt", "Account reset\nAmount paid $129.00"))).toMatchObject({ category: "reset_fee", amount: 12_900 });
+  });
+
+  it("reads payouts, including ones sent by a payment service that names the firm", () => {
+    const p = parseFirmEmail(email("notifications@riseworks.io", "Your payout has been sent", "Take Profit Trader sent you a payment.\nPayout amount: $1,250.00"));
+    expect(p).toMatchObject({ kind: "payout", firm: "Take Profit Trader", amount: 125_000, confident: true });
+  });
+
+  it("finds the original sender in a manually forwarded email", () => {
+    const text = "---------- Forwarded message ---------\nFrom: Bulenox <billing@bulenox.com>\nSubject: Receipt\n\nQualification account 50K\nTotal $175.00";
+    expect(parseFirmEmail(email("me@gmail.com", "Fwd: Receipt", text))).toMatchObject({ firm: "Bulenox", amount: 17_500, category: "evaluation_fee", confident: true });
+  });
+
+  it("asks for review instead of guessing", () => {
+    expect(parseFirmEmail(email("billing@topstep.com", "Your receipt", "Item A $10.00\nItem B $20.00"))).toMatchObject({ confident: false, reason: "Couldn’t find a single amount" });
+    expect(parseFirmEmail(email("me@gmail.com", "Receipt", "Thanks for your order. Total $99.00"))).toMatchObject({ confident: false, reason: "Couldn’t tell which firm this is from" });
+    expect(parseFirmEmail(email("billing@topstep.com", "Refund issued", "Total $49.00"))).toMatchObject({ kind: "unknown", reason: "Looks like a refund" });
+    expect(parseFirmEmail(email("billing@topstep.com", "Payment failed", "Total $49.00"))).toMatchObject({ kind: "unknown" });
+    expect(parseFirmEmail(email("hello@topstep.com", "Market update", "Futures were up today."))).toMatchObject({ kind: "unknown", confident: false });
+  });
+
+  it("links a fee to an account whose identifier appears in the email", () => {
+    const p = parseFirmEmail(email("billing@apextraderfunding.com", "Receipt", "Activation for APX-50K-PA-0412\nTotal $85.00"), ["APX-50K-PA-0412", "OTHER"]);
+    expect(p).toMatchObject({ accountIdentifier: "APX-50K-PA-0412" });
+  });
+
+  it("reads HTML-only emails", () => {
+    const html = "<html><head><style>p{}</style></head><body><p>Evaluation 100K</p><table><tr><td>Total</td><td>&#36;99.00</td></tr></table></body></html>";
+    expect(htmlToText(html)).toContain("$99.00");
+    expect(parseFirmEmail(email("billing@myfundedfutures.com", "Receipt", "", html))).toMatchObject({ amount: 9_900, firm: "My Funded Futures" });
+  });
+
+  it("spots Gmail's forwarding confirmation and its code", () => {
+    const p = parseFirmEmail(email("forwarding-noreply@google.com", "(#123456789) Gmail Forwarding Confirmation - Receive Mail from me@gmail.com", "Confirmation code: 123456789"));
+    expect(p).toMatchObject({ kind: "gmail_confirmation", code: "123456789" });
+  });
+
+  it("prefers the total line and handles thousands", () => {
+    expect(pickAmount("Subtotal $1,000.00\nDiscount -$100.00\nTotal $900.00", "fee")).toBe(90_000);
+    expect(pickAmount("Price USD 150", "fee")).toBe(15_000);
+  });
+
+  it("finds the forwarding token on our domain only", () => {
+    const token = "a".repeat(24);
+    expect(tokenFromRecipients([`FundedHQ <${token}@in.example.com>`], "in.example.com")).toBe(token);
+    expect(tokenFromRecipients([`${token}@other.com`, "short@in.example.com"], "in.example.com")).toBeNull();
+  });
+});
+
+describe("Svix webhook signatures", () => {
+  const secret = `whsec_${Buffer.from("test-secret-key-123").toString("base64")}`;
+  const sign = (id: string, ts: string, body: string) => createHmac("sha256", Buffer.from("test-secret-key-123")).update(`${id}.${ts}.${body}`).digest("base64");
+
+  it("accepts a valid signature and rejects tampering, old requests and missing headers", () => {
+    const body = '{"type":"email.received"}';
+    const now = 1_800_000_000;
+    const ts = String(now);
+    const good = `v1,${sign("msg_1", ts, body)}`;
+    expect(verifySvix(body, { id: "msg_1", timestamp: ts, signature: `v1,bad ${good}` }, secret, now)).toBe(true);
+    expect(verifySvix(`${body} `, { id: "msg_1", timestamp: ts, signature: good }, secret, now)).toBe(false);
+    expect(verifySvix(body, { id: "msg_1", timestamp: ts, signature: good }, secret, now + 301)).toBe(false);
+    expect(verifySvix(body, { id: null, timestamp: ts, signature: good }, secret, now)).toBe(false);
+    expect(verifySvix(body, { id: "msg_1", timestamp: ts, signature: good }, "not-a-secret", now)).toBe(false);
+  });
+});

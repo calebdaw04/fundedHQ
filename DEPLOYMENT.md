@@ -76,6 +76,18 @@ Off until all four Tradovate variables above are set; until then Settings shows 
 4. Syncing: every 2 minutes while FundedHQ is open, **Sync now**, and `/api/cron/integrations` (weekdays 21:30 UTC, after the 4 pm Chicago close). On Vercel Pro you can run that cron every 5 minutes (`*/5 13-22 * * 1-5`).
 5. What's synced: today's result (cash now − cash at the start of the trading day, including fees), the balance and equity. Days before the connection, or days when nothing synced, still come from CSV import. Synced days win over manual and CSV entries for the same day.
 
+## 4c. Forwarded firm emails (optional)
+
+Traders forward prop firm receipts and payout emails to a private address; FundedHQ reads the firm, amount and type and adds them to Expenses (fees) or to "payouts received" (cash). Email bodies are never stored.
+
+1. Run `supabase/migrations/20261204000000_email_forwarding.sql`.
+2. In Resend, open **Emails → Receiving** and note your receiving domain (`<id>.resend.app`, or add your own subdomain such as `in.yourdomain.com`).
+3. In Resend, **Webhooks → Add webhook**: URL `https://<your site>/api/inbound/email`, event `email.received`. Copy its signing secret.
+4. Set `INBOUND_EMAIL_DOMAIN`, `RESEND_INBOUND_WEBHOOK_SECRET` and `RESEND_API_KEY` in Vercel and redeploy.
+5. Settings → Forward firm emails → Create my forwarding address, then follow the Gmail steps shown there.
+
+Emails the reader isn't sure about (no single amount, unknown firm, refunds, failed payments) are listed as "Needs review" and nothing is added.
+
 ## 5. After deploying — smoke test
 
 - [ ] Landing page, demo and legal pages load; no console errors.

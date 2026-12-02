@@ -64,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const name = (profile.display_name as string | null) || user.email || "Your account";
 
   return (
-    <LiveWorkspaceProvider accounts={workspace.accounts} expenses={workspace.expenses} warningLevels={warningLevels} ruleTemplates={ruleTemplates} canEditRules={canEditRules} subscription={{ plan: planState.sub.plan, status: planState.sub.status }} notifications={notifications} notificationPrefs={notificationPrefs} emailAvailable={emailConfigured()}>
+    <LiveWorkspaceProvider accounts={workspace.accounts} expenses={workspace.expenses} receivedPayouts={workspace.receivedPayouts} warningLevels={warningLevels} ruleTemplates={ruleTemplates} canEditRules={canEditRules} subscription={{ plan: planState.sub.plan, status: planState.sub.status }} notifications={notifications} notificationPrefs={notificationPrefs} emailAvailable={emailConfigured()}>
       {tradovateSyncing ? <TradovateAutoSync /> : null}
       <div className="flex min-h-dvh flex-col lg:flex-row">
         <Sidebar basePath="/app" />

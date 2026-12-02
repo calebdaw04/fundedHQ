@@ -32,6 +32,14 @@ This document describes how FundedHQ protects user data, what was checked, what 
 - API hostnames returned by Tradovate are accepted only if they're Tradovate/NinjaTrader domains, so a bad reply can't redirect tokens elsewhere. Requests time out after 10 seconds and don't follow redirects.
 - Disconnecting deletes the token and account links immediately.
 
+### Forwarded firm emails
+
+- Each user has a random 24-character forwarding address; it can be replaced from Settings.
+- The webhook accepts only requests signed with the Resend (Svix) signing secret, within five minutes, and fetches the email from Resend's API with the server key.
+- Only the subject, sender domain and what was read (firm, kind, amount, category) are stored; the body is never stored or logged.
+- Addresses and the email log are written by the server only (RLS); users can read and delete their own log and received payouts.
+- A forged email sent to someone's address could add a fake fee or payout; amounts are visible and deletable, and the address should be kept private.
+
 ## What was checked in this review
 
 - Every `"use server"` export: session check, input validation, RLS reliance. ✔ (`setArchivedAction` / `setBreachedAction` check via a shared helper; sign-in, sign-up and password reset are public by design.)

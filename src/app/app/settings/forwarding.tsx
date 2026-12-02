@@ -1,0 +1,149 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Copy, Trash2 } from "lucide-react";
+import { Badge, Card, CardBody, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { EXPENSE_LABEL, type ExpenseCategory } from "@/lib/demo/model";
+import { createForwardingAddressAction, deleteForwardedEmailAction } from "./forwarding-actions";
+
+export interface ForwardedEmailView {
+  id: string;
+  receivedAt: string;
+  subject: string | null;
+  firm: string | null;
+  kind: "fee" | "payout" | "unknown" | "gmail_confirmation";
+  category: ExpenseCategory | null;
+  amountCents: number | null;
+  status: "added" | "needs_review" | "duplicate" | "ignored";
+  note: string | null;
+}
+
+export interface ForwardingProps {
+  /** False until Resend receiving is set up on the server. */
+  available: boolean;
+  address: string | null;
+  emails: ForwardedEmailView[];
+  /** Sender domains of every firm, for the Gmail filter. */
+  firmDomains: string[];
+}
+
+const STATUS: Record<ForwardedEmailView["status"], { label: string; tone: "accent" | "warn" | "neutral" }> = {
+  added: { label: "Added", tone: "accent" },
+  needs_review: { label: "Needs review", tone: "warn" },
+  duplicate: { label: "Already recorded", tone: "neutral" },
+  ignored: { label: "Not a fee or payout", tone: "neutral" },
+};
+
+const money = (c: number | null) => (c === null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }));
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+export function Forwarding({ available, address, emails, firmDomains }: ForwardingProps) {
+  const router = useRouter();
+  const [pending, start] = React.useTransition();
+  const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [copied, setCopied] = React.useState<string | null>(null);
+  const run = (fn: () => Promise<{ ok: boolean; message: string }>) =>
+    start(async () => {
+      const r = await fn();
+      setMessage({ ok: r.ok, text: r.message });
+      router.refresh();
+    });
+  const copy = (label: string, text: string) => {
+    void navigator.clipboard?.writeText(text).then(() => setCopied(label));
+  };
+  const filter = `from:(${firmDomains.join(" OR ")})`;
+  const confirmation = emails.find((e) => e.kind === "gmail_confirmation" && e.note?.startsWith("Gmail confirmation code"));
+
+  return (
+    <Card id="forwarding">
+      <CardHeader>
+        <CardTitle>Forward firm emails</CardTitle>
+        {available ? <Badge tone={address ? "accent" : "neutral"}>{address ? "On" : "Not set up"}</Badge> : <Badge>Coming soon</Badge>}
+      </CardHeader>
+      <CardBody className="space-y-4 text-sm">
+        <p className="text-muted">
+          Prop firms don’t let other apps read your purchases or payouts, but they email you a receipt for each one. Forward those emails to your private
+          FundedHQ address and your evaluation fees, activation fees, resets and payouts are added to Expenses automatically, firm by firm. FundedHQ reads the
+          amount, the firm and what it was for, and doesn’t keep the email itself.
+        </p>
+
+        {!available ? (
+          <p className="rounded-md border border-line bg-bg-2 px-3 py-2 text-muted">Email forwarding isn’t switched on yet. Until then, add fees on the Expenses page.</p>
+        ) : !address ? (
+          <Button onClick={() => run(() => createForwardingAddressAction(false))} disabled={pending}>{pending ? "Creating…" : "Create my forwarding address"}</Button>
+        ) : (
+          <>
+            <div>
+              <div className="text-xs text-subtle">Your private forwarding address</div>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <code className="rounded bg-bg-2 px-2 py-1 text-[13px]">{address}</code>
+                <Button variant="secondary" size="sm" onClick={() => copy("address", address)}><Copy /> {copied === "address" ? "Copied" : "Copy"}</Button>
+              </div>
+              <p className="mt-1 text-[11px] text-subtle">Anyone with this address could send you fake receipts, so don’t share it.</p>
+            </div>
+
+            <ol className="list-decimal space-y-2 pl-5 text-muted">
+              <li>
+                In Gmail, open <strong className="text-fg">Settings → See all settings → Forwarding and POP/IMAP</strong>, click <strong className="text-fg">Add a forwarding address</strong> and paste the address above.
+              </li>
+              <li>
+                Gmail sends a confirmation code to that address. It shows up here within a minute
+                {confirmation ? <>: <strong className="text-fg">{confirmation.note!.replace("Gmail confirmation code ", "")}</strong></> : " (refresh this page)"}. Enter it in Gmail and click <strong className="text-fg">Verify</strong>.
+              </li>
+              <li>
+                Back in Gmail’s search bar, paste this filter, click <strong className="text-fg">Create filter</strong>, tick <strong className="text-fg">Forward it to</strong> your FundedHQ address, and tick <strong className="text-fg">Also apply filter to matching conversations</strong> to send your past receipts too:
+                <div className="mt-1 flex flex-wrap items-start gap-2">
+                  <code className="max-w-full break-all rounded bg-bg-2 px-2 py-1 text-[12px]">{filter}</code>
+                  <Button variant="secondary" size="sm" onClick={() => copy("filter", filter)}><Copy /> {copied === "filter" ? "Copied" : "Copy"}</Button>
+                </div>
+              </li>
+              <li>Payout emails from payment services (such as Rise or Deel) can be forwarded by hand; FundedHQ finds the firm’s name in the email.</li>
+            </ol>
+            <p className="text-[11px] text-subtle">Gmail’s “apply to matching conversations” may not forward older emails; forward any missing receipts by hand to the same address.</p>
+          </>
+        )}
+
+        {message ? <p role="status" className={message.ok ? "text-accent" : "text-loss"}>{message.text}</p> : null}
+
+        {address ? (
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-xs font-medium text-subtle">Forwarded emails</h3>
+              <Button variant="ghost" size="sm" onClick={() => router.refresh()}>Refresh</Button>
+            </div>
+            {emails.length === 0 ? (
+              <p className="text-muted">Nothing received yet.</p>
+            ) : (
+              <ul className="divide-y divide-line rounded-md border border-line">
+                {emails.map((e) => (
+                  <li key={e.id} className="flex items-start justify-between gap-3 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>
+                        <span className="truncate">{e.subject || "(no subject)"}</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-subtle">
+                        {day(e.receivedAt)}
+                        {e.firm ? ` · ${e.firm}` : ""}
+                        {e.kind === "payout" ? " · payout" : e.category ? ` · ${EXPENSE_LABEL[e.category]}` : ""}
+                        {e.amountCents !== null ? ` · ${money(e.amountCents)}` : ""}
+                        {e.note && e.status !== "added" ? ` · ${e.note}` : ""}
+                      </div>
+                      {e.status === "needs_review" ? <div className="text-[11px] text-subtle">Add it yourself on the Expenses page if it’s a fee or payout.</div> : null}
+                    </div>
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${e.subject ?? "email"} from the list`} onClick={() => run(() => deleteForwardedEmailAction(e.id))} disabled={pending}><Trash2 /></Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-3">
+              <Button variant="ghost" size="sm" onClick={() => run(() => createForwardingAddressAction(true))} disabled={pending}>Replace my address</Button>
+            </div>
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
+}

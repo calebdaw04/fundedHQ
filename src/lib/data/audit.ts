@@ -8,6 +8,8 @@ export const ENTITY_BY_PREFIX: Record<string, string> = {
   billing: "subscription",
   user: "user",
   integration: "integration",
+  received_payout: "received_payout",
+  forwarding: "inbound_address",
 };
 
 /** "expense.create" → "expense"; unknown prefixes are left unlabelled. */

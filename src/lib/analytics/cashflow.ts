@@ -1,5 +1,5 @@
 import { cashPerPayout, splitScheduleOf, type Bps, type Cents, type IsoDate } from "@/lib/engine";
-import { ACCOUNT_FEE_CATEGORIES, EXPENSE_CATEGORIES, type DerivedAccount, type Expense, type ExpenseCategory } from "@/lib/demo/model";
+import { ACCOUNT_FEE_CATEGORIES, EXPENSE_CATEGORIES, type DerivedAccount, type Expense, type ExpenseCategory, type ReceivedPayout } from "@/lib/demo/model";
 import { monthLabel } from "./stats";
 
 export interface CashflowGroup {
@@ -38,6 +38,8 @@ export interface CashflowOptions {
   to?: IsoDate | null;
   /** Count costs not linked to any account (subscriptions, education…). True for whole-business views. */
   includeUnlinkedCosts: boolean;
+  /** Cash received outside account ledgers (forwarded payout emails); whole-business views only. */
+  receivedPayouts?: readonly ReceivedPayout[];
 }
 
 export const UNLINKED = "Not linked to an account";
@@ -84,6 +86,14 @@ export function cashflow(accounts: readonly DerivedAccount[], expenses: readonly
     }
   }
 
+  for (const r of opts.receivedPayouts ?? []) {
+    if (!inRange(r.date)) continue;
+    count++;
+    gross += r.amount;
+    cash += r.amount;
+    add({ month: r.date.slice(0, 7), firm: r.firm, accountId: null, accountLabel: UNLINKED }, r.amount, r.amount, 0);
+  }
+
   let fees = 0, other = 0;
   const category = new Map<ExpenseCategory, Cents>();
   for (const e of expenses) {
@@ -93,7 +103,7 @@ export function cashflow(accounts: readonly DerivedAccount[], expenses: readonly
     if (a && ACCOUNT_FEE_CATEGORIES.includes(e.category)) fees += e.amount;
     else other += e.amount;
     category.set(e.category, (category.get(e.category) ?? 0) + e.amount);
-    add({ month: e.date.slice(0, 7), firm: a?.firm ?? UNLINKED, accountId: a?.id ?? null, accountLabel: a?.nickname ?? UNLINKED }, 0, 0, e.amount);
+    add({ month: e.date.slice(0, 7), firm: a?.firm ?? e.firm ?? UNLINKED, accountId: a?.id ?? null, accountLabel: a?.nickname ?? UNLINKED }, 0, 0, e.amount);
   }
 
   const totalCosts = fees + other;

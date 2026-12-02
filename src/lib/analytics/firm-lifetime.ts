@@ -1,5 +1,5 @@
 import { cashPerPayout, splitScheduleOf, type Cents } from "@/lib/engine";
-import type { DerivedAccount, Expense } from "@/lib/demo/model";
+import type { DerivedAccount, Expense, ReceivedPayout } from "@/lib/demo/model";
 
 /** Everything spent at and received from one prop firm, over all time. */
 export interface FirmLifetime {
@@ -22,22 +22,25 @@ export interface FirmLifetime {
   estimatedPayouts: number;
   /** Payouts with no recorded cash amount and no split on file (not counted). */
   unknownPayouts: number;
+  /** Payouts read from forwarded emails (cash received, not on an account). */
+  emailPayouts: number;
   /** Cash received − total spent. */
   net: Cents;
 }
 
 /**
- * Lifetime spend and payouts per prop firm, from the trader's accounts and the
- * expenses linked to them. Costs not linked to an account can't be tied to a firm,
- * so they're left out. Firms are sorted by total spent, largest first.
+ * Lifetime spend and payouts per prop firm: payouts recorded on the trader's
+ * accounts, cash received outside them (forwarded payout emails), fees linked to
+ * an account, and fees tagged with a firm but no account. Costs tied to neither
+ * are left out. Firms are sorted by total spent, largest first.
  */
-export function firmLifetime(accounts: readonly DerivedAccount[], expenses: readonly Expense[]): FirmLifetime[] {
+export function firmLifetime(accounts: readonly DerivedAccount[], expenses: readonly Expense[], received: readonly ReceivedPayout[] = []): FirmLifetime[] {
   const firmOf = new Map(accounts.map((d) => [d.account.id, d.account.firm]));
   const out = new Map<string, FirmLifetime>();
   const get = (firm: string) => {
     let f = out.get(firm);
     if (!f) {
-      f = { firm, accounts: 0, evaluationFees: 0, activationFees: 0, resetAndMonthlyFees: 0, otherCosts: 0, totalSpent: 0, payoutCount: 0, grossPayouts: 0, cashReceived: 0, estimatedPayouts: 0, unknownPayouts: 0, net: 0 };
+      f = { firm, accounts: 0, evaluationFees: 0, activationFees: 0, resetAndMonthlyFees: 0, otherCosts: 0, totalSpent: 0, payoutCount: 0, grossPayouts: 0, cashReceived: 0, estimatedPayouts: 0, unknownPayouts: 0, emailPayouts: 0, net: 0 };
       out.set(firm, f);
     }
     return f;
@@ -55,8 +58,16 @@ export function firmLifetime(accounts: readonly DerivedAccount[], expenses: read
     }
   }
 
+  for (const r of received) {
+    const f = get(r.firm);
+    f.payoutCount++;
+    f.grossPayouts += r.amount;
+    f.cashReceived += r.amount;
+    if (r.source === "email") f.emailPayouts++;
+  }
+
   for (const e of expenses) {
-    const firm = e.accountId ? firmOf.get(e.accountId) : undefined;
+    const firm = (e.accountId ? firmOf.get(e.accountId) : undefined) ?? e.firm ?? undefined;
     if (!firm) continue;
     const f = get(firm);
     if (e.category === "evaluation_fee") f.evaluationFees += e.amount;

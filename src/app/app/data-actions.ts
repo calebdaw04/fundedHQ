@@ -29,6 +29,8 @@ function expenseRow(input: ReturnType<typeof expenseInputSchema.parse>) {
     description: input.description || null,
     amount_cents: input.amount,
     incurred_on: input.date,
+    // Only sent when used, so databases without the column still accept other expenses.
+    ...(input.accountId === null && input.firm ? { firm_name: input.firm } : {}),
   };
 }
 
@@ -82,6 +84,18 @@ export async function deleteExpenseAction(idInput: unknown): Promise<ActionResul
   const { error } = await s.supabase.from("expenses").delete().eq("id", id.data);
   if (error) return dbError(error, "We couldn’t delete the expense. Try again.");
   await audit(s.supabase, s.user.id, "expense.delete", id.data);
+  revalidateWorkspace();
+  return { ok: true };
+}
+
+export async function deleteReceivedPayoutAction(idInput: unknown): Promise<ActionResult> {
+  const s = await session();
+  if (!s) return SIGNED_OUT;
+  const id = accountIdSchema.safeParse(idInput);
+  if (!id.success) return invalid("That payout no longer exists.");
+  const { error } = await s.supabase.from("received_payouts").delete().eq("id", id.data);
+  if (error) return dbError(error, "We couldn’t delete the payout. Try again.");
+  await audit(s.supabase, s.user.id, "received_payout.delete", id.data);
   revalidateWorkspace();
   return { ok: true };
 }

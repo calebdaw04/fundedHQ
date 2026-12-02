@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import type { Cents, IsoDate, WarningLevels } from "@/lib/engine";
-import type { Account, DerivedAccount, Expense } from "@/lib/demo/model";
+import type { Account, DerivedAccount, Expense, ReceivedPayout } from "@/lib/demo/model";
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ExpenseInput } from "@/lib/validation/expense";
 import type { ImportPayload } from "@/lib/import/types";
@@ -25,6 +25,8 @@ export interface WorkspaceActions {
   addExpense(input: ExpenseInput): Promise<ActionResult>;
   updateExpense(expenseId: string, input: ExpenseInput): Promise<ActionResult>;
   removeExpense(expenseId: string): Promise<ActionResult>;
+  /** Deletes cash received that was recorded outside an account (e.g. read from a payout email). */
+  removeReceivedPayout(id: string): Promise<ActionResult>;
   markNotificationsRead(ids: string[] | "all"): Promise<ActionResult>;
   deleteNotification(id: string): Promise<ActionResult>;
   updateNotificationPrefs(prefs: NotificationPrefs): Promise<ActionResult>;
@@ -41,6 +43,8 @@ export interface Workspace {
   derived: DerivedAccount[];
   /** Every expense, including account fees (linked by accountId). */
   expenses: Expense[];
+  /** Cash received from firms outside account ledgers (forwarded payout emails). */
+  receivedPayouts: ReceivedPayout[];
   /** Published rule templates (firm rules by plan, type and version). */
   ruleTemplates: RuleTemplate[];
   /** Newest first. */

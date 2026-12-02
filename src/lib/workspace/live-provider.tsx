@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { localToday } from "@/lib/utils";
-import { deriveAccount, type Account, type Expense } from "@/lib/demo/model";
+import { deriveAccount, type Account, type Expense, type ReceivedPayout } from "@/lib/demo/model";
 import type { WarningLevels } from "@/lib/engine";
 import type { RuleTemplate } from "@/lib/rules/template";
 import { entitlementsFor, type PlanTier } from "@/lib/billing/plans";
@@ -18,7 +18,8 @@ import {
   setBreachedAction,
   updateAccountAction,
 } from "@/app/app/actions";
-import { addExpenseAction, deleteExpenseAction, importCsvAction, updateExpenseAction } from "@/app/app/data-actions";
+import { addExpenseAction, deleteExpenseAction,
+  deleteReceivedPayoutAction, importCsvAction, updateExpenseAction } from "@/app/app/data-actions";
 import { deleteNotificationAction, markNotificationsReadAction, updateNotificationPrefsAction } from "@/app/app/notification-actions";
 import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
 
@@ -32,6 +33,7 @@ const noopSubscribe = () => () => {};
 export function LiveWorkspaceProvider({
   accounts,
   expenses,
+  receivedPayouts = [],
   warningLevels,
   ruleTemplates,
   canEditRules,
@@ -43,6 +45,7 @@ export function LiveWorkspaceProvider({
 }: {
   accounts: Account[];
   expenses: Expense[];
+  receivedPayouts?: ReceivedPayout[];
   warningLevels: WarningLevels;
   ruleTemplates: RuleTemplate[];
   canEditRules: boolean;
@@ -73,6 +76,7 @@ export function LiveWorkspaceProvider({
       addExpense: (input) => addExpenseAction(input),
       updateExpense: (id, input) => updateExpenseAction(id, input),
       removeExpense: (id) => deleteExpenseAction(id),
+      removeReceivedPayout: (id) => deleteReceivedPayoutAction(id),
       importCsv: (id, payload) => importCsvAction(id, payload),
       markNotificationsRead: (ids) => markNotificationsReadAction(ids),
       deleteNotification: (id) => deleteNotificationAction(id),
@@ -81,6 +85,6 @@ export function LiveWorkspaceProvider({
     [],
   );
 
-  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, ruleTemplates, canEditRules, warningLevels, entitlements, notifications, notificationPrefs, emailAvailable, basePath: "/app", actions };
+  const value: Workspace = { mode: "live", ready: today !== "", today, accounts, derived, expenses, receivedPayouts, ruleTemplates, canEditRules, warningLevels, entitlements, notifications, notificationPrefs, emailAvailable, basePath: "/app", actions };
   return <WorkspaceProvider value={value}>{children}</WorkspaceProvider>;
 }

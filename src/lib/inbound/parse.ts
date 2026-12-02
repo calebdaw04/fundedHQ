@@ -1,0 +1,179 @@
+import type { Cents } from "@/lib/engine";
+import type { ExpenseCategory } from "@/lib/demo/model";
+
+/**
+ * Reads a forwarded prop firm email (receipt, renewal, activation, payout) and works
+ * out what it is. Pure and conservative: when the firm, the kind or the amount isn't
+ * clear, it says "needs review" instead of guessing. Nothing here stores the email.
+ */
+
+/** Sender domains (and subdomains) of each firm, and names that identify it in the text. */
+export const FIRM_EMAIL_IDENTITIES: { firm: string; domains: string[]; names: RegExp }[] = [
+  { firm: "Apex Trader Funding", domains: ["apextraderfunding.com"], names: /\bapex trader funding\b|\bapex\b/i },
+  { firm: "Topstep", domains: ["topstep.com", "topsteptrader.com"], names: /\btopstep\b/i },
+  { firm: "Tradeify", domains: ["tradeify.co"], names: /\btradeify\b/i },
+  { firm: "My Funded Futures", domains: ["myfundedfutures.com"], names: /\bmy ?funded ?futures\b|\bmffu\b/i },
+  { firm: "Take Profit Trader", domains: ["takeprofittrader.com"], names: /\btake ?profit ?trader\b/i },
+  { firm: "Alpha Futures", domains: ["alpha-futures.com"], names: /\balpha[- ]futures\b/i },
+  { firm: "FundedNext Futures", domains: ["fundednext.com"], names: /\bfunded ?next\b/i },
+  { firm: "Lucid Trading", domains: ["lucidtrading.com"], names: /\blucid trading\b/i },
+  { firm: "Alpha Funded", domains: ["alphafunded.com"], names: /\balpha ?funded\b/i },
+  { firm: "Bulenox", domains: ["bulenox.com"], names: /\bbulenox\b/i },
+  { firm: "DayTraders.com", domains: ["daytraders.com"], names: /\bdaytraders\.com\b/i },
+  { firm: "Earn2Trade", domains: ["earn2trade.com"], names: /\bearn2trade\b/i },
+  { firm: "Elite Trader Funding", domains: ["elitetraderfunding.com", "elitetraderfunding.app"], names: /\belite trader funding\b/i },
+  { firm: "Funded Futures Family", domains: ["fundedfuturesfamily.com"], names: /\bfunded futures family\b/i },
+  { firm: "Phidias Propfirm", domains: ["phidiaspropfirm.com"], names: /\bphidias\b/i },
+  { firm: "Top One Futures", domains: ["toponefutures.com"], names: /\btop ?one ?futures\b/i },
+  { firm: "TradeDay", domains: ["tradeday.com"], names: /\btradeday\b/i },
+];
+
+export interface InboundEmail {
+  /** Bare sender address. For a manual forward this is the trader's own address. */
+  from: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export type ParsedEmail =
+  | { kind: "gmail_confirmation"; code: string | null; link: string | null }
+  | {
+      kind: "fee" | "payout" | "unknown";
+      firm: string | null;
+      senderDomain: string | null;
+      category: ExpenseCategory | null;
+      amount: Cents | null;
+      /** True when every part was clear enough to record without asking. */
+      confident: boolean;
+      /** Why it needs review, in plain words. */
+      reason: string | null;
+      /** An account identifier from the trader's list that appears in the email. */
+      accountIdentifier: string | null;
+    };
+
+/** Plain text from an HTML body: drops styles/scripts and tags, decodes common entities. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d|table)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#36;|&dollar;/gi, "$")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n");
+}
+
+const domainOf = (address: string) => address.trim().toLowerCase().split("@")[1]?.replace(/[>\s].*$/, "") ?? null;
+const matchesDomain = (domain: string, firmDomain: string) => domain === firmDomain || domain.endsWith(`.${firmDomain}`);
+
+function firmFromDomain(domain: string | null): string | null {
+  if (!domain) return null;
+  return FIRM_EMAIL_IDENTITIES.find((f) => f.domains.some((d) => matchesDomain(domain, d)))?.firm ?? null;
+}
+
+/** Sender addresses quoted in a manually forwarded email ("From: Topstep <billing@topstep.com>"). */
+function quotedSenderDomains(text: string): string[] {
+  return [...text.matchAll(/^\s*>?\s*from:\s.*?([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/gim)].map((m) => m[1]!.toLowerCase().split("@")[1]!);
+}
+
+function firmFromText(text: string): string | null {
+  const hits = FIRM_EMAIL_IDENTITIES.filter((f) => f.names.test(text));
+  // Prefer the most specific name (e.g. "Alpha Funded" over "Alpha Futures" when both match).
+  return hits.length === 1 ? hits[0]!.firm : null;
+}
+
+const AMOUNT = /(?:US\$|USD\s?\$?|\$)\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?(?!\d)/gi;
+
+function amountsIn(line: string): Cents[] {
+  return [...line.matchAll(AMOUNT)].map((m) => Number(m[1]!.replace(/,/g, "")) * 100 + Number(m[2] ?? 0));
+}
+
+/**
+ * The amount paid or received: the amount on a "total"/"amount" line when there is
+ * one, otherwise the only amount in the email. Several different amounts and no
+ * total line means we can't tell.
+ */
+export function pickAmount(text: string, kind: "fee" | "payout"): Cents | null {
+  const lines = text.split(/\n/);
+  const keys =
+    kind === "fee"
+      ? [/\b(grand )?total\b|amount (paid|charged)|total (paid|charged)|you paid|charged/i, /\bamount\b/i]
+      : [/(payout|withdrawal|transfer|payment) amount|amount (sent|paid|received|approved)|net (amount|payout)|you('ll| will)? receive/i, /\bamount\b|\bpayout\b/i];
+  for (const key of keys) {
+    const found = lines.filter((l) => key.test(l)).flatMap(amountsIn).filter((c) => c > 0);
+    // A total line usually has one amount; if several, the last is the total.
+    if (found.length) return found[found.length - 1]!;
+  }
+  const all = [...new Set(lines.flatMap(amountsIn).filter((c) => c > 0))];
+  return all.length === 1 ? all[0]! : null;
+}
+
+const PAYOUT = /\b(payout|withdrawal|you('ve| have) been paid|payment (has been )?(sent|processed|approved|issued)|funds (are )?on (the|their) way|transfer (sent|initiated|completed))\b/i;
+const FEE = /\b(receipt|invoice|order|purchase|payment (received|confirmation|successful)|thank you for your (order|purchase|payment)|subscription|renew(al|ed)?|charged?|activation|reset)\b/i;
+const REFUND = /\b(refund(ed)?|chargeback|credit note)\b/i;
+const FAILED = /\b(payment (failed|declined)|declined|unsuccessful|past due|was not processed)\b/i;
+
+function feeCategory(text: string): ExpenseCategory | null {
+  if (/\bactivation\b/i.test(text)) return "activation_fee";
+  if (/\breset\b/i.test(text)) return "reset_fee";
+  if (/\b(evaluation|eval|combine|challenge|qualification|assessment|test account|gauntlet|career path)\b/i.test(text)) return "evaluation_fee";
+  if (/\b(renew(al|ed)?|recurring|monthly|subscription)\b/i.test(text)) return "monthly_account_fee";
+  if (/\b(market )?data (fee|feed)\b|\bcme\b.*\bfee\b/i.test(text)) return "market_data";
+  return null;
+}
+
+function gmailConfirmation(email: InboundEmail, text: string): ParsedEmail | null {
+  if (domainOf(email.from) !== "google.com" || !/forwarding confirmation/i.test(email.subject)) return null;
+  const code = /#\s?(\d{6,12})/.exec(email.subject)?.[1] ?? /confirmation code:\s*(\d{6,12})/i.exec(text)?.[1] ?? null;
+  const link = /(https:\/\/mail(?:-settings)?\.google\.com\/mail\/[^\s"'<>]+)/i.exec(`${text}\n${email.html}`)?.[1] ?? null;
+  return { kind: "gmail_confirmation", code, link };
+}
+
+export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly string[] = []): ParsedEmail {
+  const text = (email.text && email.text.trim() ? email.text : htmlToText(email.html)).slice(0, 50_000);
+  const confirmation = gmailConfirmation(email, text);
+  if (confirmation) return confirmation;
+
+  const senderDomain = domainOf(email.from);
+  const all = `${email.subject}\n${text}`;
+  const firm =
+    firmFromDomain(senderDomain) ??
+    quotedSenderDomains(text).map(firmFromDomain).find((f): f is string => f !== null) ??
+    firmFromText(all);
+
+  const base = { firm, senderDomain, category: null as ExpenseCategory | null, amount: null as Cents | null, accountIdentifier: null as string | null };
+  const lower = all.toLowerCase();
+  base.accountIdentifier = accountIdentifiers.find((id) => id.length >= 4 && lower.includes(id.toLowerCase())) ?? null;
+
+  if (REFUND.test(email.subject) || FAILED.test(email.subject)) {
+    return { ...base, kind: "unknown", confident: false, reason: REFUND.test(email.subject) ? "Looks like a refund" : "Looks like a failed or declined payment" };
+  }
+
+  // The subject decides first; the body only when the subject says nothing.
+  const kind: "fee" | "payout" | "unknown" =
+    PAYOUT.test(email.subject) ? "payout" : FEE.test(email.subject) ? "fee" : PAYOUT.test(text) && !FEE.test(text) ? "payout" : FEE.test(text) && !PAYOUT.test(text) ? "fee" : "unknown";
+  if (kind === "unknown") return { ...base, kind, confident: false, reason: "Couldn’t tell whether this is a fee or a payout" };
+
+  const amount = pickAmount(text, kind);
+  const category = kind === "fee" ? feeCategory(all) : null;
+  const reason = !firm ? "Couldn’t tell which firm this is from" : amount === null ? "Couldn’t find a single amount" : kind === "fee" && !category ? "Couldn’t tell what the fee was for" : null;
+  return { ...base, kind, amount, category, confident: reason === null, reason };
+}
+
+const TOKEN = /^[a-z0-9]{20,40}$/;
+
+/** The forwarding token from the first recipient on our receiving domain. */
+export function tokenFromRecipients(recipients: readonly string[], domain: string): string | null {
+  for (const r of recipients) {
+    const address = /<([^>]+)>/.exec(r)?.[1] ?? r;
+    const [local, host] = address.trim().toLowerCase().split("@");
+    if (host === domain && local && TOKEN.test(local)) return local;
+  }
+  return null;
+}

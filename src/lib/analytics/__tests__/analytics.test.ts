@@ -208,6 +208,16 @@ describe("cashflow", () => {
     const apex = firms[1]!;
     expect(apex).toMatchObject({ otherCosts: 3_000, totalSpent: 3_000, cashReceived: 0, unknownPayouts: 1, net: -3_000 });
   });
+
+  it("adds fees tagged with a firm and cash received from forwarded payout emails", () => {
+    const tagged: Expense = { id: "e6", date: "2026-11-04", category: "evaluation_fee", description: "", amount: 4_900, accountId: null, firm: "Bulenox", source: "email" };
+    const received = [{ id: "r1", date: "2026-11-10", firm: "Bulenox", amount: 60_000, source: "email" as const, note: "" }];
+    const bulenox = firmLifetime(derived, [...expenses, tagged], received).find((f) => f.firm === "Bulenox")!;
+    expect(bulenox).toMatchObject({ accounts: 0, evaluationFees: 4_900, payoutCount: 1, emailPayouts: 1, cashReceived: 60_000, net: 55_100 });
+    const c = cashflow(derived, [...expenses, tagged], { includeUnlinkedCosts: true, receivedPayouts: received });
+    expect(c.cashReceived).toBe(175_000 + 60_000);
+    expect(c.byFirm.find((f) => f.key === "Bulenox")).toMatchObject({ cashReceived: 60_000, costs: 4_900 });
+  });
 });
 
 describe("CSV export", () => {

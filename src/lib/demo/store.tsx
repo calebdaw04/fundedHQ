@@ -4,7 +4,10 @@ import * as React from "react";
 import { compareDates, DEFAULT_WARNING_LEVELS, type Cents, type DayRecord, type IsoDate } from "@/lib/engine";
 import { localToday } from "@/lib/utils";
 import { createDemoAccounts, createDemoExpenses, newId } from "./data";
-import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense } from "./model";
+import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense, type ReceivedPayout } from "./model";
+
+/** The demo has no forwarded emails, so no cash received outside account ledgers. */
+const DEMO_RECEIVED_PAYOUTS: ReceivedPayout[] = [];
 import type { ImportPayload } from "@/lib/import/types";
 import { createDemoTemplates } from "./rule-templates";
 import { PUBLISHED_TEMPLATES } from "@/lib/rules/published-templates.generated";
@@ -257,6 +260,7 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
       addExpense: async (expense) => (dispatch({ type: "addExpense", expense }), OK),
       updateExpense: async (id, expense) => (dispatch({ type: "updateExpense", id, expense }), OK),
       removeExpense: async (id) => (dispatch({ type: "removeExpense", id }), OK),
+      removeReceivedPayout: async () => OK,
       markNotificationsRead: async (ids) => {
         const list = ids === "all" ? notificationsRef.current.map((n) => n.id) : ids;
         setReadIds((prev) => new Set([...prev, ...list]));
@@ -287,6 +291,7 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
     accounts: value.accounts,
     derived,
     expenses: value.expenses,
+    receivedPayouts: DEMO_RECEIVED_PAYOUTS,
     ruleTemplates: DEMO_TEMPLATES,
     notifications,
     notificationPrefs: prefs,
