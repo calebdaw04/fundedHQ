@@ -109,7 +109,7 @@ export const plans: Plan[] = [
     name: "Pro",
     priceMonthly: 29.99,
     blurb: "For active traders running a stack of accounts.",
-    accountLimit: "Up to 20 accounts",
+    accountLimit: "Up to 10 accounts",
     features: [
       "Advanced drawdown calculations",
       "Payout calculator",

@@ -6,13 +6,19 @@ import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/c
 import { FormMessage } from "@/components/auth/fields";
 import { deleteUserAction, updateProfileAction } from "./actions";
 
-const TIME_ZONES = ((): string[] => {
-  try {
-    return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf("timeZone");
-  } catch {
-    return ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "UTC"];
-  }
-})();
+// A fixed list, so the server and the browser render exactly the same options.
+// (Each browser's built-in time zone list differs slightly, which broke page loading.)
+const TIME_ZONES: string[] = [
+  "America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles",
+  "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Vancouver", "America/Mexico_City",
+  "America/Sao_Paulo", "America/Argentina/Buenos_Aires", "America/Bogota", "America/Lima",
+  "Europe/London", "Europe/Dublin", "Europe/Lisbon", "Europe/Madrid", "Europe/Paris", "Europe/Amsterdam",
+  "Europe/Brussels", "Europe/Berlin", "Europe/Zurich", "Europe/Rome", "Europe/Stockholm", "Europe/Warsaw",
+  "Europe/Athens", "Europe/Istanbul", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Africa/Johannesburg",
+  "Asia/Dubai", "Asia/Karachi", "Asia/Kolkata", "Asia/Bangkok", "Asia/Singapore", "Asia/Hong_Kong",
+  "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Perth", "Australia/Sydney", "Pacific/Auckland",
+  "UTC",
+];
 
 export function SettingsForms({ email, displayName, cautionPct, highRiskPct, timezone }: { email: string; displayName: string; cautionPct: number; highRiskPct: number; timezone: string }) {
   const [profileState, saveProfile, savingProfile] = React.useActionState(updateProfileAction, null);

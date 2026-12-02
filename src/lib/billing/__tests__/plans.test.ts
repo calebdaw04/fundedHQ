@@ -20,7 +20,7 @@ describe("entitlements", () => {
   });
   it("gives Pro its features but not Elite's", () => {
     const e = entitlementsFor({ plan: "pro", status: "active" });
-    expect(e.accountLimit).toBe(20);
+    expect(e.accountLimit).toBe(10);
     expect(can(e, "calendar")).toBe(true);
     expect(can(e, "analytics")).toBe(false);
     expect(can(e, "bulk")).toBe(false);

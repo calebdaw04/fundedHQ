@@ -181,6 +181,12 @@ update public.subscriptions set plan = 'pro', status = 'active' where user_id = 
 select pg_temp.as_user('cccccccc-cccc-cccc-cccc-cccccccccccc');
 update public.trading_accounts set archived_at = null where nickname = 'C 1';
 select pg_temp.must_equal('a paid plan raises the limit', (select count(*) from public.trading_accounts where archived_at is null), 3);
+insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents)
+  select 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'P ' || g, 'Topstep', 'evaluation', 5000000, 5000000, 'static', 200000 from generate_series(1, 7) g;
+select pg_temp.must_equal('Pro allows 10 active accounts', (select count(*) from public.trading_accounts where archived_at is null), 10);
+select pg_temp.must_fail_with('an 11th account on Pro', 'account_limit',
+  $q$insert into public.trading_accounts (user_id, nickname, firm_name, account_type, account_size_cents, starting_balance_cents, drawdown_method, max_drawdown_cents) values ('cccccccc-cccc-cccc-cccc-cccccccccccc','P 8','Topstep','evaluation',5000000,5000000,'static',200000)$q$);
+update public.trading_accounts set archived_at = now() where nickname like 'P %';
 reset role;
 update public.subscriptions set plan = 'pro', status = 'canceled' where user_id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 select pg_temp.as_user('cccccccc-cccc-cccc-cccc-cccccccccccc');

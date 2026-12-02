@@ -28,7 +28,7 @@ const ELITE_FEATURES: Feature[] = [...PRO_FEATURES, "analytics", "bulk"];
 
 export const PLAN_LIMITS: Record<PlanTier, { accountLimit: number | null; features: Feature[] }> = {
   free: { accountLimit: 2, features: [] },
-  pro: { accountLimit: 20, features: PRO_FEATURES },
+  pro: { accountLimit: 10, features: PRO_FEATURES },
   elite: { accountLimit: null, features: ELITE_FEATURES },
 };
 
