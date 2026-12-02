@@ -10,6 +10,7 @@ import {
   csvCell,
   dayStats,
   filterAccounts,
+  firmLifetime,
   shiftMonth,
   toCsv,
   UNLINKED,
@@ -194,6 +195,18 @@ describe("cashflow", () => {
 
   it("has no return on costs without costs", () => {
     expect(cashflow(derived, [], { includeUnlinkedCosts: true }).returnOnCostsBps).toBeNull();
+  });
+
+  it("totals lifetime spend and payouts per firm, leaving out unlinked costs", () => {
+    const activation: Expense = { id: "e4", date: "2025-01-01", category: "activation_fee", description: "", amount: 14_900, accountId: "a" };
+    const reset: Expense = { id: "e5", date: "2026-11-03", category: "reset_fee", description: "", amount: 8_000, accountId: "a" };
+    const firms = firmLifetime(derived, [...expenses, activation, reset]);
+    expect(firms.map((f) => f.firm)).toEqual(["Topstep", "Apex Trader Funding"]);
+    const topstep = firms[0]!;
+    expect(topstep).toMatchObject({ accounts: 1, evaluationFees: 20_000, activationFees: 14_900, resetAndMonthlyFees: 8_000, otherCosts: 0, totalSpent: 42_900 });
+    expect(topstep).toMatchObject({ payoutCount: 2, grossPayouts: 200_000, cashReceived: 175_000, estimatedPayouts: 1, net: 175_000 - 42_900 });
+    const apex = firms[1]!;
+    expect(apex).toMatchObject({ otherCosts: 3_000, totalSpent: 3_000, cashReceived: 0, unknownPayouts: 1, net: -3_000 });
   });
 });
 

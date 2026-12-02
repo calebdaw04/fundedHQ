@@ -26,6 +26,15 @@ test.describe("calendar, expenses, analytics and CSV import (demo)", () => {
     await expect(page.getByText(/doesn’t give tax advice/)).toBeVisible();
   });
 
+  test("expenses show lifetime spend and payouts per prop firm", async ({ page }) => {
+    await page.goto("/demo/expenses");
+    await expect(page.getByText("Lifetime by prop firm")).toBeVisible();
+    await page.getByRole("button", { name: "Show Apex Trader Funding expenses" }).click();
+    await expect(page.getByLabel("Filter by prop firm")).toHaveValue("Apex Trader Funding");
+    // Only Apex expenses stay in the list.
+    await expect(page.locator("#expense-list").getByRole("cell", { name: /^Apex/ }).first()).toBeVisible();
+  });
+
   test("analytics shows performance and cash separately", async ({ page }) => {
     await page.goto("/demo/analytics");
     await expect(page.getByText("Day win rate")).toBeVisible();

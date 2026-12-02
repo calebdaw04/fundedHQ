@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useWorkspace } from "@/lib/workspace/context";
-import { cashflow, centsToCsv, toCsv, UNLINKED, type CashflowGroup } from "@/lib/analytics";
+import { cashflow, centsToCsv, firmLifetime, toCsv, UNLINKED, type CashflowGroup, type FirmLifetime } from "@/lib/analytics";
 import { addDays, formatBps, formatCents, parseMoneyToCents, type IsoDate } from "@/lib/engine";
 import { EXPENSE_CATEGORIES, EXPENSE_LABEL, type Expense, type ExpenseCategory } from "@/lib/demo/model";
 import type { ExpenseInput } from "@/lib/validation/expense";
@@ -32,18 +32,21 @@ export function ExpensesView() {
   const { ready, derived, expenses, today, actions } = useWorkspace();
   const [range, setRange] = React.useState<Range>("all");
   const [category, setCategory] = React.useState<ExpenseCategory | "">("");
+  const [firm, setFirm] = React.useState("");
   const [modal, setModal] = React.useState<Modal>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const from = ready ? rangeFrom(today, range) : null;
   const names = React.useMemo(() => new Map(derived.map((d) => [d.account.id, d.account.nickname])), [derived]);
 
   const cf = React.useMemo(() => (ready ? cashflow(derived, expenses, { from, to: today, includeUnlinkedCosts: true }) : null), [ready, derived, expenses, from, today]);
+  const firmOf = React.useMemo(() => new Map(derived.map((d) => [d.account.id, d.account.firm])), [derived]);
+  const lifetime = React.useMemo(() => (ready ? firmLifetime(derived, expenses) : []), [ready, derived, expenses]);
   const list = React.useMemo(
     () =>
       expenses
-        .filter((e) => (!from || e.date >= from) && (!category || e.category === category))
+        .filter((e) => (!from || e.date >= from) && (!category || e.category === category) && (!firm || (e.accountId !== null && firmOf.get(e.accountId) === firm)))
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
-    [expenses, from, category],
+    [expenses, from, category, firm, firmOf],
   );
 
   function exportExpenses() {
@@ -101,11 +104,19 @@ export function ExpensesView() {
             ) : null}
           </section>
 
+          <FirmLifetimeCard firms={lifetime} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <Card>
+            <Card id="expense-list">
               <CardHeader>
                 <CardTitle>Expenses</CardTitle>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {lifetime.length ? (
+                    <Select aria-label="Filter by prop firm" value={firm} onChange={(e) => setFirm(e.target.value)} className="h-8 w-auto text-xs">
+                      <option value="">All firms</option>
+                      {lifetime.map((f) => <option key={f.firm} value={f.firm}>{f.firm}</option>)}
+                    </Select>
+                  ) : null}
                   <Select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory | "")} className="h-8 w-auto text-xs">
                     <option value="">All categories</option>
                     {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{EXPENSE_LABEL[c]}</option>)}
@@ -197,6 +208,63 @@ export function ExpensesView() {
         ) : null}
       </Dialog>
     </div>
+  );
+}
+
+/** Lifetime spend and payouts at each prop firm the trader has accounts with. */
+function FirmLifetimeCard({ firms, onShowExpenses }: { firms: FirmLifetime[]; onShowExpenses: (firm: string) => void }) {
+  if (firms.length === 0) return null;
+  const estimated = firms.reduce((s, f) => s + f.estimatedPayouts, 0);
+  const unknown = firms.reduce((s, f) => s + f.unknownPayouts, 0);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Lifetime by prop firm</CardTitle>
+        <span className="text-xs text-subtle">All time · every account, including failed and archived</span>
+      </CardHeader>
+      <div className="relative overflow-x-auto">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="border-b border-line text-left text-[11px] text-subtle">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">Firm</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Accounts</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Evaluation fees</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Activation fees</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Resets &amp; monthly</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Other</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Total spent</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">Payouts received</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">Net</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {firms.map((f) => (
+              <tr key={f.firm}>
+                <td className="px-4 py-2.5">
+                  <button type="button" onClick={() => onShowExpenses(f.firm)} className="font-medium hover:underline" aria-label={`Show ${f.firm} expenses`}>{f.firm}</button>
+                </td>
+                <td className="num px-2 py-2.5 text-right text-muted">{f.accounts}</td>
+                <td className="num px-2 py-2.5 text-right">{formatCents(f.evaluationFees, { whole: true })}</td>
+                <td className="num px-2 py-2.5 text-right">{formatCents(f.activationFees, { whole: true })}</td>
+                <td className="num px-2 py-2.5 text-right">{formatCents(f.resetAndMonthlyFees, { whole: true })}</td>
+                <td className="num px-2 py-2.5 text-right text-muted">{formatCents(f.otherCosts, { whole: true })}</td>
+                <td className="num px-2 py-2.5 text-right font-medium">{formatCents(f.totalSpent, { whole: true })}</td>
+                <td className="num px-2 py-2.5 text-right">
+                  {formatCents(f.cashReceived, { whole: true })}
+                  <div className="text-[11px] text-subtle">{f.payoutCount} payout{f.payoutCount === 1 ? "" : "s"}{f.estimatedPayouts ? " · includes estimates" : ""}</div>
+                </td>
+                <td className="px-4 py-2.5 text-right"><Pnl cents={f.net} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-line px-4 py-3 text-[11px] text-subtle">
+        Fees count when they’re linked to one of the firm’s accounts; costs not linked to an account aren’t tied to a firm. Payouts received are the cash you got after the split
+        {estimated ? "; where the net amount wasn’t recorded it’s worked out from the account’s split (an estimate)" : ""}.
+        {unknown ? ` ${unknown} payout${unknown === 1 ? " has" : "s have"} no cash amount or split on file and ${unknown === 1 ? "isn’t" : "aren’t"} counted.` : ""} Click a firm to see its expenses.
+      </p>
+    </Card>
   );
 }
 
