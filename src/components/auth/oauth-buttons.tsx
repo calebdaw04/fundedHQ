@@ -4,9 +4,9 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
-export type OAuthProvider = "google" | "azure";
+export type OAuthProvider = "google";
 
-const LABELS: Record<OAuthProvider, string> = { google: "Google", azure: "Microsoft" };
+const LABELS: Record<OAuthProvider, string> = { google: "Google" };
 
 function GoogleIcon() {
   return (
@@ -19,18 +19,7 @@ function GoogleIcon() {
   );
 }
 
-function MicrosoftIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className="size-4">
-      <path fill="#F25022" d="M3 3h8.5v8.5H3z" />
-      <path fill="#7FBA00" d="M12.5 3H21v8.5h-8.5z" />
-      <path fill="#00A4EF" d="M3 12.5h8.5V21H3z" />
-      <path fill="#FFB900" d="M12.5 12.5H21V21h-8.5z" />
-    </svg>
-  );
-}
-
-/** "Continue with Google / Microsoft" through Supabase Auth. Lands on /auth/callback like email links. */
+/** "Continue with Google" through Supabase Auth. Lands on /auth/callback like email links. */
 export function OAuthButton({ provider, next }: { provider: OAuthProvider; next: string }) {
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -43,8 +32,6 @@ export function OAuthButton({ provider, next }: { provider: OAuthProvider; next:
       provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-        // Microsoft only returns the email address when asked for it.
-        ...(provider === "azure" ? { scopes: "email" } : {}),
       },
     });
     if (error) {
@@ -58,11 +45,11 @@ export function OAuthButton({ provider, next }: { provider: OAuthProvider; next:
         type="button"
         variant="secondary"
         // Google's sign-in guidelines use a white button with dark text.
-        className={provider === "google" ? "w-full border-[#dadce0] bg-white text-[#1f1f1f] hover:border-[#c6c9cc] hover:bg-[#f2f2f2]" : "w-full"}
+        className="w-full border-[#dadce0] bg-white text-[#1f1f1f] hover:border-[#c6c9cc] hover:bg-[#f2f2f2]"
         onClick={onClick}
         disabled={pending}
       >
-        {provider === "google" ? <GoogleIcon /> : <MicrosoftIcon />}
+        <GoogleIcon />
         {pending ? "Redirecting…" : `Continue with ${label}`}
       </Button>
       {error ? <p role="alert" className="mt-2 text-xs text-loss">{error}</p> : null}

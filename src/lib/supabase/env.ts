@@ -8,11 +8,10 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export const googleAuthEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
-export const microsoftAuthEnabled = process.env.NEXT_PUBLIC_MICROSOFT_AUTH_ENABLED === "true";
 
 /** Sign-in providers switched on in the environment, in the order their buttons appear. */
-export function enabledOAuthProviders(): ("google" | "azure")[] {
-  return [...(googleAuthEnabled ? (["google"] as const) : []), ...(microsoftAuthEnabled ? (["azure"] as const) : [])];
+export function enabledOAuthProviders(): "google"[] {
+  return googleAuthEnabled ? ["google"] : [];
 }
 
 /**
