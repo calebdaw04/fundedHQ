@@ -116,6 +116,11 @@ export function BillingView(p: BillingProps) {
                     </Button>
                   )
                 ) : null}
+                {live && paid && ready && !p.pricesReady[plan.id as "pro" | "elite"] ? (
+                  <p className="text-[11px] text-warn">
+                    Can’t check out yet: {plan.id === "pro" ? "STRIPE_PRICE_PRO_MONTHLY" : "STRIPE_PRICE_ELITE_MONTHLY"} isn’t set on the server.
+                  </p>
+                ) : null}
               </CardBody>
             </Card>
           );

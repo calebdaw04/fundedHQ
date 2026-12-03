@@ -10,7 +10,7 @@ import type { PlanTier } from "./plans";
 export type StripeMode = "not_configured" | "test" | "live" | "live_blocked";
 
 export function stripeMode(): StripeMode {
-  const key = process.env.STRIPE_SECRET_KEY ?? "";
+  const key = process.env.STRIPE_SECRET_KEY?.trim() ?? "";
   if (!key) return "not_configured";
   if (key.startsWith("sk_test_") || key.startsWith("rk_test_")) return "test";
   if (key.startsWith("sk_live_") || key.startsWith("rk_live_")) return process.env.STRIPE_ALLOW_LIVE === "true" ? "live" : "live_blocked";
@@ -33,13 +33,13 @@ export function getStripe(): Stripe {
 
 /** The Stripe price for each paid plan, from the environment. */
 export function priceIdFor(plan: Exclude<PlanTier, "free">): string | null {
-  return (plan === "pro" ? process.env.STRIPE_PRICE_PRO_MONTHLY : process.env.STRIPE_PRICE_ELITE_MONTHLY) || null;
+  return (plan === "pro" ? process.env.STRIPE_PRICE_PRO_MONTHLY : process.env.STRIPE_PRICE_ELITE_MONTHLY)?.trim() || null;
 }
 
 export function planForPrice(priceId: string | null | undefined): PlanTier | null {
   if (!priceId) return null;
-  if (priceId === process.env.STRIPE_PRICE_PRO_MONTHLY) return "pro";
-  if (priceId === process.env.STRIPE_PRICE_ELITE_MONTHLY) return "elite";
+  if (priceId === priceIdFor("pro")) return "pro";
+  if (priceId === priceIdFor("elite")) return "elite";
   return null;
 }
 
