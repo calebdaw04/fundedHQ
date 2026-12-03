@@ -80,6 +80,7 @@ export function BillingView(p: BillingProps) {
           <CardBody className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
             <div className="space-y-1">
               <p>{p.activeAccounts} active account{p.activeAccounts === 1 ? "" : "s"}.</p>
+              {p.isAdmin && p.stripeMode === "test" ? <p className="text-xs text-subtle">You’re an admin, so you already have every feature. The plan buttons are shown so you can test checkout; paying with the test card changes nothing you can use.</p> : null}
               {p.currentPeriodEnd && subscribed ? (
                 <p>{p.cancelAtPeriodEnd ? "Ends" : "Renews"} on {shortDate(p.currentPeriodEnd.slice(0, 10))}, {p.currentPeriodEnd.slice(0, 4)}.{p.cancelAtPeriodEnd ? " You keep paid features until then." : ""}</p>
               ) : null}
@@ -105,7 +106,8 @@ export function BillingView(p: BillingProps) {
                   {plan.features.map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />{f}</li>)}
                   {plan.upcoming?.map((f) => <li key={f} className="flex gap-2 text-subtle"><span className="w-4 shrink-0" aria-hidden />{f} (coming later)</li>)}
                 </ul>
-                {live && paid && !current && !p.isAdmin ? (
+                {/* Admins already have every feature; in test mode they can still try checkout. */}
+                {live && paid && !current && (!p.isAdmin || p.stripeMode === "test") ? (
                   subscribed ? (
                     <Button variant="secondary" className="w-full" disabled={!ready || busy !== null || !p.hasCustomer} onClick={() => void go("portal")}>Switch in billing portal</Button>
                   ) : (
