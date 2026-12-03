@@ -53,8 +53,14 @@ describe("reading forwarded firm emails", () => {
     expect(p).toMatchObject({ kind: "gmail_confirmation", code: "123456789" });
     // Newer subjects leave the code out; it's only in the body (sometimes only the HTML).
     const html = "<p>Confirmation code: <b>987654321</b></p><p><a href='https://mail-settings.google.com/mail/vf-%5B123%5D'>link</a></p>";
-    expect(parseFirmEmail(email("forwarding-noreply@google.com", "(Gmail Forwarding Confirmation - Receive Mail from me@gmail.com", "", html))).toMatchObject({ code: "987654321" }));
+    expect(parseFirmEmail(email("forwarding-noreply@google.com", "(Gmail Forwarding Confirmation - Receive Mail from me@gmail.com", "", html))).toMatchObject({ code: "987654321" });
     expect(parseFirmEmail(email("forwarding-noreply@google.com", "Gmail Forwarding Confirmation", "Your code is 555123456 to confirm."))).toMatchObject({ code: "555123456" });
+    // Gmail now often sends only a link.
+    const linkOnly = "To allow me@gmail.com to automatically forward mail to your address,\nplease click the link below to confirm the request:\n\nhttps://mail-settings.google.com/mail/vf-%5BANGjdJ_Ax-Fq%5D-iV3Fpz4u3tNjAEYI3F9BQ9AfGBY\n\nIf you click the link and it appears to be broken";
+    expect(parseFirmEmail(email("forwarding-noreply@google.com", "(Gmail Forwarding Confirmation - Receive Mail from me@gmail.com", linkOnly))).toMatchObject({
+      code: null,
+      link: "https://mail-settings.google.com/mail/vf-%5BANGjdJ_Ax-Fq%5D-iV3Fpz4u3tNjAEYI3F9BQ9AfGBY",
+    });
   });
 
   it("prefers the total line and handles thousands", () => {

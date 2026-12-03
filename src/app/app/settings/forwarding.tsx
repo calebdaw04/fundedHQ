@@ -57,6 +57,9 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
   };
   const filter = `from:(${firmDomains.join(" OR ")})`;
   const confirmation = emails.find((e) => e.kind === "gmail_confirmation" && e.note?.startsWith("Gmail confirmation code"));
+  const confirmLink = emails
+    .map((e) => (e.kind === "gmail_confirmation" && e.note?.startsWith("Gmail confirmation link ") ? e.note.slice("Gmail confirmation link ".length) : null))
+    .find((l): l is string => !!l && /^https:\/\/mail(-settings)?\.google\.com\//.test(l));
 
   return (
     <Card id="forwarding">
@@ -98,8 +101,16 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
                 In Gmail, open <strong className="text-fg">Settings → See all settings → Forwarding and POP/IMAP</strong>, click <strong className="text-fg">Add a forwarding address</strong> and paste the address above.
               </li>
               <li>
-                Gmail sends a confirmation code to that address. It shows up here within a minute
-                {confirmation ? <>: <strong className="text-fg">{confirmation.note!.replace("Gmail confirmation code ", "")}</strong></> : " (refresh this page)"}. Enter it in Gmail and click <strong className="text-fg">Verify</strong>.
+                Gmail sends a confirmation to that address, and it shows up here within a minute (refresh this page).
+                {confirmLink ? (
+                  <> Open this link while signed in to Gmail and click <strong className="text-fg">Confirm</strong>:{" "}
+                    <a href={confirmLink} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-2">Confirm forwarding in Gmail</a>
+                  </>
+                ) : confirmation ? (
+                  <> Your code is <strong className="text-fg">{confirmation.note!.replace("Gmail confirmation code ", "")}</strong>; enter it in Gmail and click <strong className="text-fg">Verify</strong>.</>
+                ) : (
+                  <> If it’s a code, enter it in Gmail and click <strong className="text-fg">Verify</strong>; if it’s a link, open it.</>
+                )}
               </li>
               <li>
                 Back in Gmail’s search bar, paste this filter, click <strong className="text-fg">Create filter</strong>, tick <strong className="text-fg">Forward it to</strong> your FundedHQ address:
@@ -138,7 +149,7 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
                         {e.firm ? ` · ${e.firm}` : ""}
                         {e.kind === "payout" ? " · payout" : e.category ? ` · ${EXPENSE_LABEL[e.category]}` : ""}
                         {e.amountCents !== null ? ` · ${money(e.amountCents)}` : ""}
-                        {e.note && e.status !== "added" ? ` · ${e.note}` : ""}
+                        {e.note && e.status !== "added" ? ` · ${e.note.startsWith("Gmail confirmation link ") ? "Gmail confirmation link (see step 2)" : e.note}` : ""}
                       </div>
                       {e.status === "needs_review" ? <div className="text-[11px] text-subtle">Add it yourself on the Expenses page if it’s a fee or payout.</div> : null}
                     </div>

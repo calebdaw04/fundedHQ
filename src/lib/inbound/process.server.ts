@@ -80,7 +80,9 @@ export async function processReceivedEmail(admin: Admin, event: ReceivedEvent, c
   if (parsed.kind === "gmail_confirmation") {
     log.status = "ignored";
     log.sender_domain = "google.com";
-    log.note = parsed.code ? `Gmail confirmation code ${parsed.code}` : "Gmail forwarding confirmation (no code found)";
+    // The link (newer Gmail emails have no code) is only accepted on Google's own domain.
+    const link = parsed.link && /^https:\/\/mail(-settings)?\.google\.com\//.test(parsed.link) && parsed.link.length <= 900 ? parsed.link : null;
+    log.note = parsed.code ? `Gmail confirmation code ${parsed.code}` : link ? `Gmail confirmation link ${link}` : "Gmail forwarding confirmation (no code or link found)";
   } else {
     log.sender_domain = parsed.senderDomain;
     log.firm_name = parsed.firm;
@@ -137,7 +139,11 @@ export async function processReceivedEmail(admin: Admin, event: ReceivedEvent, c
     }
   }
 
-  const { error } = await admin.from("inbound_emails").update(log).eq("id", claimId);
+  let { error } = await admin.from("inbound_emails").update(log).eq("id", claimId);
+  // Databases without the longer-note migration reject a long Gmail link; keep a short note instead.
+  if (error?.code === "23514" && log.note && log.note.length > 200) {
+    ({ error } = await admin.from("inbound_emails").update({ ...log, note: "Gmail forwarding confirmation link (too long to show; run the latest database update)" }).eq("id", claimId));
+  }
   if (error) throw new Error(`Could not record the email: ${error.message}`);
   return `${log.kind}: ${log.status}`;
 }
