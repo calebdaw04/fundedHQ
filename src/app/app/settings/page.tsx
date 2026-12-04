@@ -10,6 +10,9 @@ import { inboundAddress, inboundConfig, inboundSetupProblems } from "@/lib/inbou
 import { FIRM_EMAIL_IDENTITIES } from "@/lib/inbound/parse";
 import { Forwarding, type ForwardedEmailView } from "./forwarding";
 
+// "Try again" on a large batch of forwarded past receipts reads them all in this request.
+export const maxDuration = 60;
+
 export const metadata: Metadata = { title: "Settings" };
 
 type ConnectionsStatus = "active" | "error" | "revoked" | "pending";
@@ -32,7 +35,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     supabase.from("trading_accounts").select("id, nickname, firm_name").is("archived_at", null).order("nickname"),
     // These tables come with the email forwarding migration; before it runs they're just empty.
     supabase.from("inbound_addresses").select("token").maybeSingle(),
-    supabase.from("inbound_emails").select("id, received_at, subject, firm_name, kind, category, amount_cents, status, note").order("received_at", { ascending: false }).limit(25),
+    supabase.from("inbound_emails").select("id, received_at, subject, firm_name, kind, category, amount_cents, status, note").order("received_at", { ascending: false }).limit(60),
   ]);
   const token = (forwarding as { token: string } | null)?.token ?? null;
   const forwardedViews: ForwardedEmailView[] = ((forwarded ?? []) as Record<string, unknown>[]).map((e) => ({

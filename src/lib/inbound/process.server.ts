@@ -63,30 +63,36 @@ async function fetchRaw(url: string): Promise<ArrayBuffer> {
 
 type Status = "added" | "needs_review" | "duplicate" | "ignored";
 type Account = { id: string; identifier: string | null; firm_name: string };
+type Log = {
+  received_at: string;
+  subject: string | null;
+  sender_domain: string | null;
+  firm_name: string | null;
+  kind: "fee" | "payout" | "unknown" | "gmail_confirmation";
+  category: string | null;
+  amount_cents: number | null;
+  status: Status;
+  note: string | null;
+  expense_id: string | null;
+  received_payout_id: string | null;
+};
+type FeeRow = { user_id: string; account_id: string | null; firm_name: string; category: string; description: string; amount_cents: number; incurred_on: string; source: "email" };
+type PayoutRow = { user_id: string; firm_name: string; received_on: string; amount_cents: number; source: "email"; note: string | null };
+
+/** Same receipt = same type, firm, category, amount and date. */
+const feeKey = (firm: string, category: string, amount: number, date: string) => `fee|${firm}|${category}|${amount}|${date}`;
+const payoutKey = (firm: string, amount: number, date: string) => `payout|${firm}|${amount}|${date}`;
 
 /**
- * Reads one email and records a fee or payout when it's clear. Returns the row for the
- * email log. `originalDate` (an attached email's own date) wins over anything else.
+ * Reads one email without touching the database: the log row, and the fee or payout
+ * to save when it's clear. `originalDate` (an attached email's own date) wins.
  */
-async function recordEmail(admin: Admin, userId: string, accounts: Account[], email: InboundEmail, receivedAt: string, originalDate: string | null = null) {
+function readEmail(userId: string, accounts: Account[], email: InboundEmail, receivedAt: string, originalDate: string | null = null) {
   const parsed = parseFirmEmail(email, accounts.map((a) => a.identifier).filter((i): i is string => !!i));
   // Past receipts keep the date of the original email.
   const original = originalDate ?? (parsed.kind !== "gmail_confirmation" ? parsed.originalDate : null);
   const date = original && original <= receivedAt.slice(0, 10) ? original : receivedAt.slice(0, 10);
-
-  const log = {
-    received_at: receivedAt,
-    subject: email.subject || null,
-    sender_domain: null as string | null,
-    firm_name: null as string | null,
-    kind: parsed.kind,
-    category: null as string | null,
-    amount_cents: null as number | null,
-    status: "needs_review" as Status,
-    note: null as string | null,
-    expense_id: null as string | null,
-    received_payout_id: null as string | null,
-  };
+  const log: Log = { received_at: receivedAt, subject: email.subject || null, sender_domain: null, firm_name: null, kind: parsed.kind, category: null, amount_cents: null, status: "needs_review", note: null, expense_id: null, received_payout_id: null };
 
   if (parsed.kind === "gmail_confirmation") {
     log.status = "ignored";
@@ -94,7 +100,7 @@ async function recordEmail(admin: Admin, userId: string, accounts: Account[], em
     // The link (newer Gmail emails have no code) is only accepted on Google's own domain.
     const link = parsed.link && /^https:\/\/mail(-settings)?\.google\.com\//.test(parsed.link) && parsed.link.length <= 900 ? parsed.link : null;
     log.note = parsed.code ? `Gmail confirmation code ${parsed.code}` : link ? `Gmail confirmation link ${link}` : "Gmail forwarding confirmation (no code or link found)";
-    return log;
+    return { log };
   }
   log.sender_domain = parsed.senderDomain;
   log.firm_name = parsed.firm;
@@ -103,51 +109,40 @@ async function recordEmail(admin: Admin, userId: string, accounts: Account[], em
   log.note = parsed.reason;
   if (parsed.skipped) {
     log.status = "ignored";
-    return log;
+    return { log };
   }
-  if (!(parsed.confident && parsed.firm && parsed.amount !== null)) return log;
+  if (!(parsed.confident && parsed.firm && parsed.amount !== null)) return { log };
 
   if (parsed.kind === "fee" && parsed.category) {
     const account = parsed.accountIdentifier ? accounts.find((a) => a.identifier === parsed.accountIdentifier && a.firm_name === parsed.firm) : undefined;
     const accountId = account && ACCOUNT_FEE_CATEGORIES.includes(parsed.category) ? account.id : null;
-    const { data: dupe } = await admin
-      .from("expenses")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("firm_name", parsed.firm)
-      .eq("category", parsed.category)
-      .eq("amount_cents", parsed.amount)
-      .eq("incurred_on", date)
-      .limit(1);
-    if (dupe?.length) {
-      log.status = "duplicate";
-    } else {
-      const { data: row, error } = await admin
-        .from("expenses")
-        .insert({ user_id: userId, account_id: accountId, firm_name: parsed.firm, category: parsed.category, description: `From email: ${email.subject}`.slice(0, 200), amount_cents: parsed.amount, incurred_on: date, source: "email" })
-        .select("id")
-        .single();
+    const fee: FeeRow = { user_id: userId, account_id: accountId, firm_name: parsed.firm, category: parsed.category, description: `From email: ${email.subject}`.slice(0, 200), amount_cents: parsed.amount, incurred_on: date, source: "email" };
+    return { log, fee, key: feeKey(parsed.firm, parsed.category, parsed.amount, date) };
+  }
+  if (parsed.kind === "payout") {
+    const payout: PayoutRow = { user_id: userId, firm_name: parsed.firm, received_on: date, amount_cents: parsed.amount, source: "email", note: email.subject.slice(0, 200) || null };
+    return { log, payout, key: payoutKey(parsed.firm, parsed.amount, date) };
+  }
+  return { log };
+}
+
+/** Reads one email and records its fee or payout unless it's already recorded. */
+async function recordEmail(admin: Admin, userId: string, accounts: Account[], email: InboundEmail, receivedAt: string): Promise<Log> {
+  const { log, fee, payout } = readEmail(userId, accounts, email, receivedAt);
+  if (fee) {
+    const { data: dupe } = await admin.from("expenses").select("id").eq("user_id", userId).eq("firm_name", fee.firm_name).eq("category", fee.category).eq("amount_cents", fee.amount_cents).eq("incurred_on", fee.incurred_on).limit(1);
+    if (dupe?.length) log.status = "duplicate";
+    else {
+      const { data: row, error } = await admin.from("expenses").insert(fee).select("id").single();
       if (error) throw new Error(`Could not save the fee: ${error.message}`);
       log.status = "added";
       log.expense_id = (row as { id: string }).id;
     }
-  } else if (parsed.kind === "payout") {
-    const { data: dupe } = await admin
-      .from("received_payouts")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("firm_name", parsed.firm)
-      .eq("amount_cents", parsed.amount)
-      .eq("received_on", date)
-      .limit(1);
-    if (dupe?.length) {
-      log.status = "duplicate";
-    } else {
-      const { data: row, error } = await admin
-        .from("received_payouts")
-        .insert({ user_id: userId, firm_name: parsed.firm, received_on: date, amount_cents: parsed.amount, source: "email", note: email.subject.slice(0, 200) || null })
-        .select("id")
-        .single();
+  } else if (payout) {
+    const { data: dupe } = await admin.from("received_payouts").select("id").eq("user_id", userId).eq("firm_name", payout.firm_name).eq("amount_cents", payout.amount_cents).eq("received_on", payout.received_on).limit(1);
+    if (dupe?.length) log.status = "duplicate";
+    else {
+      const { data: row, error } = await admin.from("received_payouts").insert(payout).select("id").single();
       if (error) throw new Error(`Could not save the payout: ${error.message}`);
       log.status = "added";
       log.received_payout_id = (row as { id: string }).id;
@@ -156,7 +151,7 @@ async function recordEmail(admin: Admin, userId: string, accounts: Account[], em
   return log;
 }
 
-async function saveLog(admin: Admin, claimId: string, log: Awaited<ReturnType<typeof recordEmail>>) {
+async function saveLog(admin: Admin, claimId: string, log: Log) {
   let { error } = await admin.from("inbound_emails").update(log).eq("id", claimId);
   // Databases without the longer-note migration reject a long Gmail link; keep a short note instead.
   if (error?.code === "23514" && log.note && log.note.length > 200) {
@@ -165,31 +160,91 @@ async function saveLog(admin: Admin, claimId: string, log: Awaited<ReturnType<ty
   if (error) throw new Error(`Could not record the email: ${error.message}`);
 }
 
+const CHUNK = 200;
+
 /**
- * Records each email attached to one forwarded email (Gmail's "Forward as attachment"
- * on many selected receipts). Each gets its own log row, keyed so a retried webhook
- * skips the ones already done. Returns counts by status.
+ * Records every email attached to one forwarded email (Gmail's "Forward as attachment"
+ * on many selected receipts) in a handful of queries, however many there are. Each gets
+ * its own log row (`<email id>:<n>`); ones logged by an earlier, interrupted run are
+ * skipped, and receipts already recorded are marked as such, so running it again never
+ * adds anything twice. Returns counts by status.
  */
 async function recordAttachedEmails(admin: Admin, userId: string, accounts: Account[], emailId: string, attached: RawMessage[], receivedAt: string) {
   const counts: Record<Status, number> = { added: 0, needs_review: 0, duplicate: 0, ignored: 0 };
-  // In order, so two copies of the same receipt in one bundle count once.
-  for (const [i, msg] of attached.entries()) {
-    const at = msg.date && msg.date <= receivedAt.slice(0, 10) ? `${msg.date}T12:00:00Z` : receivedAt;
-    const { data: claim, error } = await admin
-      .from("inbound_emails")
-      .insert({ user_id: userId, provider_email_id: `${emailId}:${i}`.slice(0, 100), received_at: at, kind: "unknown", status: "needs_review", note: "Processing" })
-      .select("id")
-      .single();
-    if (error?.code === "23505") continue;
-    if (error || !claim) throw new Error(`Could not record an attached email: ${error?.message ?? "no row"}`);
-    const log = await recordEmail(admin, userId, accounts, msg, at, msg.date);
-    // A Gmail confirmation can't arrive as an attachment; treat it as not a receipt.
-    if (log.kind === "gmail_confirmation") Object.assign(log, { kind: "unknown", status: "ignored", note: "Not a fee or payout" });
-    await saveLog(admin, (claim as { id: string }).id, log);
-    counts[log.status]++;
+  const idOf = (i: number) => `${emailId}:${i}`.slice(0, 100);
+
+  const { data: done, error: doneError } = await admin.from("inbound_emails").select("provider_email_id").eq("user_id", userId).like("provider_email_id", `${emailId}:%`);
+  if (doneError) throw new Error(`Could not check earlier progress: ${doneError.message}`);
+  const already = new Set(((done ?? []) as { provider_email_id: string }[]).map((r) => r.provider_email_id));
+
+  const items = attached
+    .map((msg, i) => {
+      const at = msg.date && msg.date <= receivedAt.slice(0, 10) ? `${msg.date}T12:00:00Z` : receivedAt;
+      const read = readEmail(userId, accounts, msg, at, msg.date);
+      // A Gmail confirmation can't arrive as an attachment; treat it as not a receipt.
+      if (read.log.kind === "gmail_confirmation") Object.assign(read.log, { kind: "unknown", status: "ignored", note: "Not a fee or payout" });
+      return { ...read, providerId: idOf(i) };
+    })
+    .filter((it) => !already.has(it.providerId));
+
+  // What's already recorded in the date range these emails cover.
+  const dates = items.flatMap((it) => (it.fee ? [it.fee.incurred_on] : it.payout ? [it.payout.received_on] : [])).sort();
+  const known = new Set<string>();
+  if (dates.length) {
+    const [from, to] = [dates[0]!, dates[dates.length - 1]!];
+    const firmOf = new Map(accounts.map((a) => [a.id, a.firm_name]));
+    const [exp, pay] = await Promise.all([
+      admin.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on").eq("user_id", userId).gte("incurred_on", from).lte("incurred_on", to),
+      admin.from("received_payouts").select("firm_name, amount_cents, received_on").eq("user_id", userId).gte("received_on", from).lte("received_on", to),
+    ]);
+    if (exp.error || pay.error) throw new Error(`Could not check existing records: ${(exp.error ?? pay.error)!.message}`);
+    for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string }[]) {
+      const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name;
+      if (firm) known.add(feeKey(firm, e.category, Number(e.amount_cents), e.incurred_on));
+    }
+    for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) known.add(payoutKey(p.firm_name, Number(p.amount_cents), p.received_on));
   }
+
+  // In order, so two copies of the same receipt in one bundle count once.
+  const fees: { row: FeeRow; log: Log }[] = [];
+  const payouts: { row: PayoutRow; log: Log }[] = [];
+  for (const it of items) {
+    if (!it.key) continue;
+    if (known.has(it.key)) {
+      it.log.status = "duplicate";
+      continue;
+    }
+    known.add(it.key);
+    if (it.fee) fees.push({ row: it.fee, log: it.log });
+    else if (it.payout) payouts.push({ row: it.payout, log: it.log });
+  }
+
+  for (let i = 0; i < fees.length; i += CHUNK) {
+    const batch = fees.slice(i, i + CHUNK);
+    const { data, error } = await admin.from("expenses").insert(batch.map((b) => b.row)).select("id");
+    if (error) throw new Error(`Could not save the fees: ${error.message}`);
+    batch.forEach((b, k) => Object.assign(b.log, { status: "added", expense_id: (data as { id: string }[] | null)?.[k]?.id ?? null }));
+  }
+  for (let i = 0; i < payouts.length; i += CHUNK) {
+    const batch = payouts.slice(i, i + CHUNK);
+    const { data, error } = await admin.from("received_payouts").insert(batch.map((b) => b.row)).select("id");
+    if (error) throw new Error(`Could not save the payouts: ${error.message}`);
+    batch.forEach((b, k) => Object.assign(b.log, { status: "added", received_payout_id: (data as { id: string }[] | null)?.[k]?.id ?? null }));
+  }
+
+  const logs = items.map((it) => ({ ...it.log, user_id: userId, provider_email_id: it.providerId, note: it.log.note?.slice(0, 200) ?? null }));
+  for (let i = 0; i < logs.length; i += CHUNK) {
+    const { error } = await admin.from("inbound_emails").upsert(logs.slice(i, i + CHUNK), { onConflict: "user_id,provider_email_id", ignoreDuplicates: true });
+    if (error) throw new Error(`Could not record the attached emails: ${error.message}`);
+  }
+  // Totals across this run and any earlier, interrupted one.
+  const { data: all } = await admin.from("inbound_emails").select("status").eq("user_id", userId).like("provider_email_id", `${emailId}:%`);
+  for (const r of (all ?? []) as { status: Status }[]) counts[r.status]++;
   return counts;
 }
+
+/** A claim still "Processing" after this long was interrupted (e.g. a timeout) and may be retried. */
+const STALE_CLAIM_MS = 3 * 60_000;
 
 /**
  * Handles one verified `email.received` event: finds the user from the address,
@@ -212,7 +267,14 @@ export async function processReceivedEmail(admin: Admin, event: ReceivedEvent, c
     .insert({ user_id: userId, provider_email_id: emailId, received_at: event.data.created_at ?? new Date().toISOString(), kind: "unknown", status: "needs_review", note: "Processing" })
     .select("id")
     .single();
-  if (claimError?.code === "23505") return "ignored: already processed";
+  if (claimError?.code === "23505") {
+    // Already handled, unless an earlier run was cut off while still "Processing".
+    const { data: prev } = await admin.from("inbound_emails").select("id, note, created_at").eq("user_id", userId).eq("provider_email_id", emailId).maybeSingle();
+    const p = prev as { id: string; note: string | null; created_at: string } | null;
+    if (!p || p.note !== "Processing" || Date.now() - Date.parse(p.created_at) < STALE_CLAIM_MS) return "ignored: already processed";
+    await admin.from("inbound_emails").delete().eq("id", p.id);
+    return processReceivedEmail(admin, event, cfg);
+  }
   if (claimError || !claim) throw new Error(`Could not record the email: ${claimError?.message ?? "no row"}`);
   const claimId = (claim as { id: string }).id;
 
@@ -239,7 +301,7 @@ export async function processReceivedEmail(admin: Admin, event: ReceivedEvent, c
       throw e;
     }
     if (attached.length) {
-      let counts: Awaited<ReturnType<typeof recordAttachedEmails>>;
+      let counts: Record<Status, number>;
       try {
         counts = await recordAttachedEmails(admin, userId, accounts, emailId, attached, receivedAt);
       } catch (e) {

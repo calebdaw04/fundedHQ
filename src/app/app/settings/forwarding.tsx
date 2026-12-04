@@ -7,7 +7,7 @@ import { Copy, Trash2 } from "lucide-react";
 import { Badge, Card, CardBody, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { EXPENSE_LABEL, type ExpenseCategory } from "@/lib/demo/model";
-import { createForwardingAddressAction, deleteForwardedEmailAction } from "./forwarding-actions";
+import { createForwardingAddressAction, deleteForwardedEmailAction, retryForwardedEmailAction } from "./forwarding-actions";
 
 export interface ForwardedEmailView {
   id: string;
@@ -39,6 +39,7 @@ const STATUS: Record<ForwardedEmailView["status"], { label: string; tone: "accen
   ignored: { label: "Skipped", tone: "neutral" },
 };
 
+const isProcessing = (e: ForwardedEmailView) => e.note === "Processing";
 const isBundle = (e: ForwardedEmailView) => e.status === "ignored" && !!e.note?.startsWith("Bundle of ");
 /** Newsletters and notices: kept out of the way unless asked for. */
 const isSkipped = (e: ForwardedEmailView) => e.status === "ignored" && e.kind !== "gmail_confirmation" && !isBundle(e);
@@ -164,7 +165,7 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
                   <li key={e.id} className="flex items-start justify-between gap-3 px-3 py-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        {isBundle(e) ? <Badge tone="accent">Past emails</Badge> : <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>}
+                        {isProcessing(e) ? <Badge tone="info">Reading…</Badge> : isBundle(e) ? <Badge tone="accent">Past emails</Badge> : <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>}
                         <span className="truncate">{e.subject || "(no subject)"}</span>
                       </div>
                       <div className="mt-0.5 text-[11px] text-subtle">
@@ -172,9 +173,14 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
                         {e.firm ? ` · ${e.firm}` : ""}
                         {e.kind === "payout" ? " · payout" : e.category ? ` · ${EXPENSE_LABEL[e.category]}` : ""}
                         {e.amountCents !== null ? ` · ${money(e.amountCents)}` : ""}
-                        {e.note && e.status !== "added" ? ` · ${e.note.startsWith("Gmail confirmation link ") ? "Gmail confirmation link (see step 2)" : e.note}` : ""}
+                        {e.note && e.status !== "added" && !isProcessing(e) ? ` · ${e.note.startsWith("Gmail confirmation link ") ? "Gmail confirmation link (see step 2)" : e.note}` : ""}
                       </div>
-                      {e.status === "needs_review" ? <div className="text-[11px] text-subtle">Add it yourself on the Expenses page if it’s a fee or payout.</div> : null}
+                      {isProcessing(e) ? (
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-subtle">
+                          <span>Reading your emails. A big batch can take a minute; click Refresh.</span>
+                          <Button variant="secondary" size="sm" className="h-7" onClick={() => run(() => retryForwardedEmailAction(e.id))} disabled={pending}>{pending ? "Reading…" : "Taking too long? Try again"}</Button>
+                        </div>
+                      ) : e.status === "needs_review" ? <div className="text-[11px] text-subtle">Add it yourself on the Expenses page if it’s a fee or payout.</div> : null}
                     </div>
                     <Button variant="ghost" size="icon" aria-label={`Remove ${e.subject ?? "email"} from the list`} onClick={() => run(() => deleteForwardedEmailAction(e.id))} disabled={pending}><Trash2 /></Button>
                   </li>
