@@ -145,6 +145,9 @@ const RECEIPT_SUBJECT =
 /** Subjects of newsletters, promotions and notices. */
 const PROMO_SUBJECT =
   /(\d+\s?% off|\b(sale|discount|promo(tion)?|coupon|deals?|black friday|cyber monday|giveaway|webinar|newsletter|101|tips?|guide|blog|podcast|livestream|live stream|announcement|announcing|introducing|new feature|news event|reminder|important:|heads up|don'?t miss|last chance|ends (today|tonight|soon)|join us|save \d+|limited time|exclusive offer|trading (rules?|update)|rule (change|update)|prohibited|maintenance|market (hours|holiday)|holiday (hours|schedule))\b)/i;
+/** Reminders about a charge that hasn't happened yet ("Your subscription renews soon"). */
+const UPCOMING_SUBJECT =
+  /\b(renews? (soon|tomorrow|in \d+ days?|on)|will (renew|be charged|be billed|expire)|upcoming (renewal|charge|payment|billing|invoice)|(expires?|expiring) (soon|tomorrow|in)|about to (renew|expire)|renewal (notice|reminder)|payment (reminder|due))\b/i;
 const UNSUBSCRIBE = /\bunsubscribe\b|manage (your )?(email )?preferences|email preferences|opt out/i;
 
 const REFUND = /\b(refund(ed)?|chargeback|credit note)\b/i;
@@ -198,6 +201,8 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   const subjectIsReceipt = RECEIPT_SUBJECT.test(email.subject) || PAYOUT.test(email.subject);
   // Promotions and notices ("Position Sizing 101", "Important: news event rules") never count.
   if (!subjectIsReceipt && PROMO_SUBJECT.test(email.subject)) return skip;
+  // A reminder that a charge is coming isn't the charge itself; the receipt comes later.
+  if (UPCOMING_SUBJECT.test(email.subject)) return { ...skip, reason: "Reminder about an upcoming charge, skipped" };
   const mailingList = Boolean(email.listUnsubscribe) || UNSUBSCRIBE.test(text);
   const subjectSaysWhat = subjectIsReceipt || FEE.test(email.subject);
 
@@ -214,7 +219,8 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   }
 
   const amount = pickAmount(text, kind);
-  const category = kind === "fee" ? feeCategory(all) : null;
+  // The subject says what was bought more reliably than the body (which may mention resets in small print).
+  const category = kind === "fee" ? feeCategory(email.subject) ?? feeCategory(text) : null;
   const reason = !firm ? "Couldn’t tell which firm this is from" : amount === null ? "Couldn’t find a single amount" : kind === "fee" && !category ? "Couldn’t tell what the fee was for" : null;
   return { ...base, kind, amount, category, confident: reason === null, skipped: false, reason };
 }

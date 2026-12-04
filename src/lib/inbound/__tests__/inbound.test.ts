@@ -46,6 +46,10 @@ describe("reading forwarded firm emails", () => {
     expect(parseFirmEmail({ ...email("hello@topstep.com", "Ready to trade?", "Purchase a Trading Combine today for $49."), listUnsubscribe: true })).toMatchObject({ skipped: true });
     // Real receipts still count, even from a mailing-list sender.
     expect(parseFirmEmail({ ...email("billing@topstep.com", "Your Topstep receipt", "Trading Combine 50K\nTotal $49.00\nUnsubscribe"), listUnsubscribe: true })).toMatchObject({ kind: "fee", confident: true, skipped: false });
+    // A reminder of an upcoming renewal isn't a charge.
+    expect(parseFirmEmail(email("billing@topstep.com", "Your Trading Combine Subscription Renews Soon", "Your subscription renews on Dec 16 for $89.25. Need a reset? Visit your dashboard."))).toMatchObject({ skipped: true });
+    // The subject decides what the fee was for, not small print in the body.
+    expect(parseFirmEmail(email("billing@topstep.com", "Your Trading Combine receipt", "Trading Combine 50K\nTotal $89.25\nResets are available any time."))).toMatchObject({ category: "evaluation_fee", amount: 8_925 });
     // Money mentioned but unclear: still asks for review.
     expect(parseFirmEmail(email("billing@topstep.com", "Account notice", "Your balance is $49.00"))).toMatchObject({ skipped: false, reason: "Couldn’t tell whether this is a fee or a payout" });
   });
