@@ -160,7 +160,7 @@ function reducer(state: DemoState, action: Action): DemoState {
         ...state,
         expenses: [
           ...state.expenses,
-          ...action.items.filter((r) => r.kind === "fee" && r.category).map((r) => ({ id: newId(), date: r.date, category: r.category!, description: `From email: ${r.subject}`.slice(0, 200), amount: r.amount, accountId: null, firm: r.firm, source: "email" as const })),
+          ...action.items.filter((r) => r.kind === "fee" && r.category).map((r) => ({ id: newId(), date: r.date, category: r.category!, description: (r.vendor ? `${r.firm}: ${r.subject}` : `From email: ${r.subject}`).slice(0, 200), amount: r.amount, accountId: null, firm: r.vendor ? null : r.firm, source: "email" as const })),
         ],
         receivedPayouts: [
           ...state.receivedPayouts,

@@ -1,7 +1,7 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ACCOUNT_FEE_CATEGORIES } from "@/lib/demo/model";
-import { parseFirmEmail, tokenFromRecipients, type InboundEmail } from "./parse";
+import { parseFirmEmail, tokenFromRecipients, vendorOfDescription, type InboundEmail } from "./parse";
 import { attachedEmails, isResendDownloadUrl, type RawMessage } from "./mime";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -76,7 +76,7 @@ type Log = {
   expense_id: string | null;
   received_payout_id: string | null;
 };
-type FeeRow = { user_id: string; account_id: string | null; firm_name: string; category: string; description: string; amount_cents: number; incurred_on: string; source: "email" };
+type FeeRow = { user_id: string; account_id: string | null; firm_name: string | null; category: string; description: string; amount_cents: number; incurred_on: string; source: "email" };
 type PayoutRow = { user_id: string; firm_name: string; received_on: string; amount_cents: number; source: "email"; note: string | null };
 
 /** Same receipt = same type, firm, category, amount and date. */
@@ -103,7 +103,7 @@ function readEmail(userId: string, accounts: Account[], email: InboundEmail, rec
     return { log };
   }
   log.sender_domain = parsed.senderDomain;
-  log.firm_name = parsed.firm;
+  log.firm_name = parsed.firm ?? parsed.vendor;
   log.category = parsed.category;
   log.amount_cents = parsed.amount;
   log.note = parsed.reason;
@@ -111,7 +111,14 @@ function readEmail(userId: string, accounts: Account[], email: InboundEmail, rec
     log.status = "ignored";
     return { log };
   }
-  if (!(parsed.confident && parsed.firm && parsed.amount !== null)) return { log };
+  if (!(parsed.confident && (parsed.firm || parsed.vendor) && parsed.amount !== null)) return { log };
+
+  // A trading tool's receipt (TradingView…): a cost with no prop firm, named in the description.
+  if (!parsed.firm && parsed.vendor && parsed.kind === "fee" && parsed.category) {
+    const fee: FeeRow = { user_id: userId, account_id: null, firm_name: null, category: parsed.category, description: `${parsed.vendor}: ${email.subject}`.slice(0, 200), amount_cents: parsed.amount, incurred_on: date, source: "email" };
+    return { log, fee, key: feeKey(parsed.vendor, parsed.category, parsed.amount, date) };
+  }
+  if (!parsed.firm) return { log };
 
   if (parsed.kind === "fee" && parsed.category) {
     const account = parsed.accountIdentifier ? accounts.find((a) => a.identifier === parsed.accountIdentifier && a.firm_name === parsed.firm) : undefined;
@@ -130,7 +137,9 @@ function readEmail(userId: string, accounts: Account[], email: InboundEmail, rec
 async function recordEmail(admin: Admin, userId: string, accounts: Account[], email: InboundEmail, receivedAt: string): Promise<Log> {
   const { log, fee, payout } = readEmail(userId, accounts, email, receivedAt);
   if (fee) {
-    const { data: dupe } = await admin.from("expenses").select("id").eq("user_id", userId).eq("firm_name", fee.firm_name).eq("category", fee.category).eq("amount_cents", fee.amount_cents).eq("incurred_on", fee.incurred_on).limit(1);
+    const q = admin.from("expenses").select("id").eq("user_id", userId).eq("category", fee.category).eq("amount_cents", fee.amount_cents).eq("incurred_on", fee.incurred_on);
+    const vendor = fee.firm_name ? null : vendorOfDescription(fee.description);
+    const { data: dupe } = await (fee.firm_name ? q.eq("firm_name", fee.firm_name) : q.is("firm_name", null).like("description", `${vendor}:%`)).limit(1);
     if (dupe?.length) log.status = "duplicate";
     else {
       const { data: row, error } = await admin.from("expenses").insert(fee).select("id").single();
@@ -197,12 +206,12 @@ async function recordAttachedEmails(admin: Admin, userId: string, accounts: Acco
     const [from, to] = [dates[0]!, dates[dates.length - 1]!];
     const firmOf = new Map(accounts.map((a) => [a.id, a.firm_name]));
     const [exp, pay] = await Promise.all([
-      admin.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on").eq("user_id", userId).gte("incurred_on", from).lte("incurred_on", to),
+      admin.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on, description").eq("user_id", userId).gte("incurred_on", from).lte("incurred_on", to),
       admin.from("received_payouts").select("firm_name, amount_cents, received_on").eq("user_id", userId).gte("received_on", from).lte("received_on", to),
     ]);
     if (exp.error || pay.error) throw new Error(`Could not check existing records: ${(exp.error ?? pay.error)!.message}`);
-    for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string }[]) {
-      const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name;
+    for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string; description: string | null }[]) {
+      const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name ?? vendorOfDescription(e.description);
       if (firm) bump(feeKey(firm, e.category, Number(e.amount_cents), e.incurred_on));
     }
     for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) bump(payoutKey(p.firm_name, Number(p.amount_cents), p.received_on));

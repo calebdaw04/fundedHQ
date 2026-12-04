@@ -1,6 +1,6 @@
 import type { Cents, IsoDate } from "@/lib/engine";
 import type { Expense, ExpenseCategory, ReceivedPayout } from "@/lib/demo/model";
-import { parseFirmEmail } from "./parse";
+import { parseFirmEmail, vendorOfDescription } from "./parse";
 import type { RawMessage } from "./mime";
 
 /**
@@ -11,7 +11,10 @@ import type { RawMessage } from "./mime";
 
 export interface ReceiptItem {
   kind: "fee" | "payout";
+  /** The prop firm, or the trading tool's name when `vendor` is true. */
   firm: string;
+  /** True for a trading tool's receipt (TradingView…), which belongs to no prop firm. */
+  vendor?: boolean;
   /** Set for fees. */
   category: ExpenseCategory | null;
   amount: Cents;
@@ -53,7 +56,7 @@ export function existingKeys(expenses: readonly Expense[], receivedPayouts: read
   const keys = new Map<string, number>();
   const bump = (k: string) => keys.set(k, (keys.get(k) ?? 0) + 1);
   for (const e of expenses) {
-    const firm = e.accountId ? firmOfAccount(e.accountId) ?? e.firm : e.firm;
+    const firm = (e.accountId ? firmOfAccount(e.accountId) ?? e.firm : e.firm) ?? vendorOfDescription(e.description);
     if (firm) bump(receiptKey({ kind: "fee", firm, category: e.category, amount: e.amount, date: e.date }));
   }
   for (const p of receivedPayouts) bump(receiptKey({ kind: "payout", firm: p.firm, category: null, amount: p.amount, date: p.date }));
@@ -71,15 +74,16 @@ export function previewReceipts(messages: readonly RawMessage[], known: Readonly
   let otherEmails = 0;
   messages.forEach((m, i) => {
     const p = parseFirmEmail(m);
-    if (p.kind === "gmail_confirmation" || !p.firm) {
+    const name = p.kind === "gmail_confirmation" ? null : p.firm ?? p.vendor;
+    if (p.kind === "gmail_confirmation" || !name) {
       otherEmails++;
       return;
     }
-    const base = { id: `r${i}`, date: m.date ?? p.originalDate, firm: p.firm, subject: m.subject || "(no subject)", kind: p.kind, category: p.category, amount: p.amount, reason: p.reason, item: null };
+    const base = { id: `r${i}`, date: m.date ?? p.originalDate, firm: name, subject: m.subject || "(no subject)", kind: p.kind, category: p.category, amount: p.amount, reason: p.reason, item: null };
     if (p.skipped) return rows.push({ ...base, status: "skipped" });
     if (!p.confident || p.amount === null || p.kind === "unknown" || (p.kind === "fee" && !p.category)) return rows.push({ ...base, status: "review" });
     if (!base.date || base.date > today) return rows.push({ ...base, status: "review", reason: "Couldn’t read the email’s date" });
-    const item: ReceiptItem = { kind: p.kind, firm: p.firm, category: p.kind === "fee" ? p.category : null, amount: p.amount, date: base.date, subject: base.subject.slice(0, 200) };
+    const item: ReceiptItem = { kind: p.kind, firm: name, ...(p.firm ? {} : { vendor: true }), category: p.kind === "fee" ? p.category : null, amount: p.amount, date: base.date, subject: base.subject.slice(0, 200) };
     const key = receiptKey(item);
     // The same email twice counts once; an already-recorded receipt isn't added again.
     if (m.messageId && seenMessages.has(m.messageId)) return rows.push({ ...base, status: "duplicate", item });

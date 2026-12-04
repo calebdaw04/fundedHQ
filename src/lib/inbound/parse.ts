@@ -16,7 +16,7 @@ export const FIRM_EMAIL_IDENTITIES: { firm: string; domains: string[]; names: Re
   { firm: "Take Profit Trader", domains: ["takeprofittrader.com"], names: /\btake ?profit ?trader\b/i },
   { firm: "Alpha Futures", domains: ["alpha-futures.com"], names: /\balpha[- ]futures\b/i },
   { firm: "FundedNext Futures", domains: ["fundednext.com"], names: /\bfunded ?next\b/i },
-  { firm: "Lucid Trading", domains: ["lucidtrading.com"], names: /\blucid trading\b/i },
+  { firm: "Lucid Trading", domains: ["lucidtrading.com"], names: /\blucid ?trading\b|\blucid (prop|futures|flex|pro)\b/i },
   { firm: "Alpha Funded", domains: ["alphafunded.com"], names: /\balpha ?funded\b/i },
   { firm: "Bulenox", domains: ["bulenox.com"], names: /\bbulenox\b/i },
   { firm: "DayTraders.com", domains: ["daytraders.com"], names: /\bdaytraders\.com\b/i },
@@ -40,8 +40,25 @@ export const PAYOUT_SERVICES: { name: string; domains: string[] }[] = [
   { name: "Plane", domains: ["plane.com"] },
 ];
 
+/**
+ * Trading tools traders pay for. Their receipts are business costs that belong to no
+ * prop firm; they're saved with the tool's name at the start of the description.
+ */
+export const TOOL_VENDORS: { name: string; domains: string[]; category: ExpenseCategory }[] = [
+  { name: "TradingView", domains: ["tradingview.com"], category: "platform_subscription" },
+  { name: "NinjaTrader", domains: ["ninjatrader.com"], category: "platform_subscription" },
+  { name: "Tradovate", domains: ["tradovate.com"], category: "platform_subscription" },
+  { name: "Rithmic", domains: ["rithmic.com"], category: "market_data" },
+  { name: "TradeSyncer", domains: ["tradesyncer.com"], category: "trade_copier" },
+];
+
+/** The tool a saved expense came from ("TradingView: Your receipt" → "TradingView"). */
+export function vendorOfDescription(description: string | null | undefined): string | null {
+  return TOOL_VENDORS.find((v) => description?.startsWith(`${v.name}:`))?.name ?? null;
+}
+
 /** Short names traders and payout emails use for each firm, for the Gmail payout filter. */
-export const FIRM_SEARCH_NAMES = ["Topstep", "Tradeify", "FundedNext", '"Lucid Trading"', "Apex", '"My Funded Futures"', '"Take Profit Trader"', '"Alpha Futures"', '"Alpha Funded"', "Bulenox", "DayTraders", "Earn2Trade", '"Elite Trader Funding"', '"Funded Futures Family"', "Phidias", '"Top One Futures"', "TradeDay"];
+export const FIRM_SEARCH_NAMES = ["Topstep", "TopstepTrader", "Tradeify", "FundedNext", "Lucid", "Apex", '"My Funded Futures"', '"Take Profit Trader"', '"Alpha Futures"', '"Alpha Funded"', "Bulenox", "DayTraders", "Earn2Trade", '"Elite Trader Funding"', '"Funded Futures Family"', "Phidias", '"Top One Futures"', "TradeDay"];
 
 export interface InboundEmail {
   /** Bare sender address. For a manual forward this is the trader's own address. */
@@ -58,6 +75,8 @@ export type ParsedEmail =
   | {
       kind: "fee" | "payout" | "unknown";
       firm: string | null;
+      /** A trading tool (TradingView…) for a cost that belongs to no prop firm. */
+      vendor: string | null;
       senderDomain: string | null;
       category: ExpenseCategory | null;
       amount: Cents | null;
@@ -217,7 +236,7 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
     quotedSenderDomains(text).map(firmFromDomain).find((f): f is string => f !== null) ??
     firmFromText(all);
 
-  const base = { firm, senderDomain, category: null as ExpenseCategory | null, amount: null as Cents | null, accountIdentifier: null as string | null, originalDate: forwardedDate(text) };
+  const base = { firm, vendor: null as string | null, senderDomain, category: null as ExpenseCategory | null, amount: null as Cents | null, accountIdentifier: null as string | null, originalDate: forwardedDate(text) };
   const lower = all.toLowerCase();
   base.accountIdentifier = accountIdentifiers.find((id) => id.length >= 4 && lower.includes(id.toLowerCase())) ?? null;
 
@@ -234,6 +253,15 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   if (NOTICE_SUBJECT.test(email.subject) && !CONFIRMED_SUBJECT.test(email.subject)) return skip;
   // A reminder that a charge is coming isn't the charge itself; the receipt comes later.
   if (UPCOMING_SUBJECT.test(email.subject)) return { ...skip, reason: "Reminder about an upcoming charge, skipped" };
+  // Trading tools (TradingView…): their receipts are costs that belong to no prop firm.
+  const tool = !firmFromDomain(senderDomain) ? [senderDomain, ...quotedSenderDomains(text)].map((d) => (d ? TOOL_VENDORS.find((v) => v.domains.some((vd) => matchesDomain(d, vd))) : undefined)).find(Boolean) : undefined;
+  if (tool) {
+    if (!(FEE.test(email.subject) || RECEIPT_SUBJECT.test(email.subject))) return { ...skip, firm: null, vendor: tool.name, reason: "Not a receipt, skipped" };
+    const amount = pickAmount(text, "fee");
+    const category: ExpenseCategory = /\b(market )?data\b/i.test(all) && tool.category !== "trade_copier" ? "market_data" : tool.category;
+    return { ...base, firm: null, vendor: tool.name, kind: "fee", category, amount, confident: amount !== null, skipped: false, reason: amount === null ? "Couldn’t find a single amount" : null };
+  }
+
   // Payout services (Rise, Wise, Deel…): a payment into the trader's account from a firm
   // the email names. Their other emails — invites, withdrawals to the bank, anything
   // not about a prop firm — are skipped so nothing is counted twice.

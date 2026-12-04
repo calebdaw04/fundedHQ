@@ -109,5 +109,10 @@ describe("previewing past receipts", () => {
     expect(receiptImportSchema.safeParse([{ ...item, kind: "payout" }]).success).toBe(false);
     expect(receiptImportSchema.safeParse([{ ...item, amount: -5 }]).success).toBe(false);
     expect(receiptImportSchema.safeParse([]).success).toBe(false);
+    // A trading tool's receipt must say it's a tool, and can't be a payout.
+    const tool = { kind: "fee" as const, firm: "TradingView", vendor: true, category: "platform_subscription" as const, amount: 1_495, date: "2025-03-03", subject: "Receipt" };
+    expect(receiptImportSchema.safeParse([tool]).success).toBe(true);
+    expect(receiptImportSchema.safeParse([{ ...tool, vendor: undefined }]).success).toBe(false);
+    expect(receiptImportSchema.safeParse([{ ...item, vendor: true }]).success).toBe(false);
   });
 });

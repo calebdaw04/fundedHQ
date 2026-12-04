@@ -9,6 +9,7 @@ import { expenseInputSchema } from "@/lib/validation/expense";
 import { importPayloadSchema } from "@/lib/validation/import";
 import { receiptImportSchema } from "@/lib/validation/receipts";
 import { receiptKey } from "@/lib/inbound/import-receipts";
+import { vendorOfDescription } from "@/lib/inbound/parse";
 import type { ActionResult } from "@/lib/validation/result";
 
 /*
@@ -120,7 +121,7 @@ export async function importReceiptsAction(input: unknown): Promise<ActionResult
   const dates = parsed.data.map((r) => r.date).sort();
   const [from, to] = [dates[0]!, dates[dates.length - 1]!];
   const [exp, pay, acc] = await Promise.all([
-    s.supabase.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on").gte("incurred_on", from).lte("incurred_on", to),
+    s.supabase.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on, description").gte("incurred_on", from).lte("incurred_on", to),
     s.supabase.from("received_payouts").select("firm_name, amount_cents, received_on").gte("received_on", from).lte("received_on", to),
     s.supabase.from("trading_accounts").select("id, firm_name"),
   ]);
@@ -128,8 +129,8 @@ export async function importReceiptsAction(input: unknown): Promise<ActionResult
   const firmOf = new Map(((acc.data ?? []) as { id: string; firm_name: string }[]).map((a) => [a.id, a.firm_name]));
   const known = new Map<string, number>();
   const bump = (k: string) => known.set(k, (known.get(k) ?? 0) + 1);
-  for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string }[]) {
-    const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name;
+  for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string; description: string | null }[]) {
+    const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name ?? vendorOfDescription(e.description);
     if (firm) bump(receiptKey({ kind: "fee", firm, category: e.category as never, amount: Number(e.amount_cents), date: e.incurred_on }));
   }
   for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) {
@@ -149,7 +150,7 @@ export async function importReceiptsAction(input: unknown): Promise<ActionResult
       continue;
     }
     if (r.kind === "fee") {
-      fees.push({ user_id: s.user.id, account_id: null, firm_name: r.firm, category: r.category, description: `From email: ${r.subject}`.slice(0, 200), amount_cents: r.amount, incurred_on: r.date, source: "email" });
+      fees.push({ user_id: s.user.id, account_id: null, firm_name: r.vendor ? null : r.firm, category: r.category, description: (r.vendor ? `${r.firm}: ${r.subject}` : `From email: ${r.subject}`).slice(0, 200), amount_cents: r.amount, incurred_on: r.date, source: "email" });
     } else {
       payouts.push({ user_id: s.user.id, firm_name: r.firm, received_on: r.date, amount_cents: r.amount, source: "email", note: r.subject || null });
     }

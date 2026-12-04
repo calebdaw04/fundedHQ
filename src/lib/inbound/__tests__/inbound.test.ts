@@ -74,6 +74,12 @@ describe("reading forwarded firm emails", () => {
     expect(parseFirmEmail(email("noreply@fundednext.com", "Payment Successful! Welcome to Your New FundedNext Futures Challenge! - FNFTCH123", text))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: 9_999, confident: true });
   });
 
+  it("reads trading tool receipts as costs with no prop firm", () => {
+    expect(parseFirmEmail(email("billing@tradingview.com", "Your TradingView receipt", "Essential plan, monthly\nTotal $14.95"))).toMatchObject({ kind: "fee", firm: null, vendor: "TradingView", category: "platform_subscription", amount: 1_495, confident: true });
+    expect(parseFirmEmail(email("news@tradingview.com", "New charting features are here", "Try them now"))).toMatchObject({ skipped: true });
+    expect(parseFirmEmail(email("billing@tradingview.com", "Your subscription renews soon", "$14.95 on Dec 16"))).toMatchObject({ skipped: true });
+  });
+
   it("treats an order for an account of a given size as an evaluation fee", () => {
     expect(parseFirmEmail(email("orders@tradeify.co", "Your Tradeify order is confirmed", "Select Flex 50K\nTotal $104.40"))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: 10_440, confident: true });
     expect(parseFirmEmail(email("orders@tradeify.co", "Your Tradeify order is confirmed", "Item: Select Flex\nSubtotal $116.00\nDiscount -$11.60\nTotal $104.40"))).toMatchObject({ category: "evaluation_fee", amount: 10_440, confident: true });
