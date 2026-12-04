@@ -28,6 +28,8 @@ export interface ForwardingProps {
   emails: ForwardedEmailView[];
   /** Sender domains of every firm, for the Gmail filter. */
   firmDomains: string[];
+  /** Gmail search for payout emails from payment services (Rise, Wise…) that name a firm. */
+  payoutFilter?: string;
   /** Which server settings are missing or wrong (names only, never values). */
   setupProblems?: string[];
 }
@@ -47,7 +49,7 @@ const isSkipped = (e: ForwardedEmailView) => e.status === "ignored" && e.kind !=
 const money = (c: number | null) => (c === null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export function Forwarding({ available, address, emails, firmDomains, setupProblems = [] }: ForwardingProps) {
+export function Forwarding({ available, address, emails, firmDomains, payoutFilter, setupProblems = [] }: ForwardingProps) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
   const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
@@ -128,7 +130,16 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
                   <Button variant="secondary" size="sm" onClick={() => copy("filter", filter)}><Copy /> {copied === "filter" ? "Copied" : "Copy"}</Button>
                 </div>
               </li>
-              <li>Payout emails from payment services (such as Rise or Deel) can be forwarded by hand; FundedHQ finds the firm’s name in the email.</li>
+              {payoutFilter ? (
+                <li>
+                  Most firms pay through a payout service (Rise, Wise, Deel, Aeropay or Plane), so make a second filter the same way for your payout emails:
+                  <div className="mt-1 flex flex-wrap items-start gap-2">
+                    <code className="max-w-full break-all rounded bg-bg-2 px-2 py-1 text-[12px]">{payoutFilter}</code>
+                    <Button variant="secondary" size="sm" onClick={() => copy("payouts", payoutFilter)}><Copy /> {copied === "payouts" ? "Copied" : "Copy"}</Button>
+                  </div>
+                  <span className="mt-1 block text-[12px] text-subtle">Only payments from a prop firm are counted; invites, withdrawals to your bank and other payments are skipped.</span>
+                </li>
+              ) : null}
             </ol>
             <p className="text-[12px] text-subtle">Newsletters, promotions and rule notices from firms are skipped automatically, so only receipts and payouts are added.</p>
 
@@ -136,10 +147,10 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
               <h3 className="font-medium text-fg">Add your past receipts and payouts</h3>
               <p className="mt-1 text-muted">Gmail only forwards new emails, so send your old ones once. It takes about a minute:</p>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
-                <li>Paste the filter above into Gmail’s search bar and press Enter.</li>
+                <li>Paste the first filter above into Gmail’s search bar and press Enter.</li>
                 <li>Tick the box above the email list to select the whole page.</li>
                 <li>Click <strong className="text-fg">⋮ (More)</strong> → <strong className="text-fg">Forward as attachment</strong>, paste your FundedHQ address and click <strong className="text-fg">Send</strong>.</li>
-                <li>Have more than one page? Go to the next page and repeat. Sending one twice is fine; nothing is counted twice.</li>
+                <li>Have more than one page? Go to the next page and repeat. Then do the same with the payout filter so your payouts come in too. Sending one twice is fine; nothing is counted twice.</li>
               </ol>
               <p className="mt-2 text-[12px] text-subtle">
                 Each receipt is added with its original date, and a summary appears below. Hundreds of emails? You can also{" "}

@@ -28,6 +28,21 @@ export const FIRM_EMAIL_IDENTITIES: { firm: string; domains: string[]; names: Re
   { firm: "TradeDay", domains: ["tradeday.com"], names: /\btradeday\b/i },
 ];
 
+/**
+ * Services prop firms pay traders through (Topstep: Wise, Aeropay, Deel; Tradeify: Rise,
+ * Plane; FundedNext and others: Rise). Their emails name the firm in the text.
+ */
+export const PAYOUT_SERVICES: { name: string; domains: string[] }[] = [
+  { name: "Rise", domains: ["riseworks.io", "rise.works"] },
+  { name: "Wise", domains: ["wise.com"] },
+  { name: "Aeropay", domains: ["aeropay.com"] },
+  { name: "Deel", domains: ["deel.com", "letsdeel.com"] },
+  { name: "Plane", domains: ["plane.com"] },
+];
+
+/** Short names traders and payout emails use for each firm, for the Gmail payout filter. */
+export const FIRM_SEARCH_NAMES = ["Topstep", "Tradeify", "FundedNext", '"Lucid Trading"', "Apex", '"My Funded Futures"', '"Take Profit Trader"', '"Alpha Futures"', '"Alpha Funded"', "Bulenox", "DayTraders", "Earn2Trade", '"Elite Trader Funding"', '"Funded Futures Family"', "Phidias", '"Top One Futures"', "TradeDay"];
+
 export interface InboundEmail {
   /** Bare sender address. For a manual forward this is the trader's own address. */
   from: string;
@@ -113,8 +128,12 @@ function firmFromText(text: string): string | null {
 
 const AMOUNT = /(?:US\$|USD\s?\$?|\$)\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?(?!\d)/gi;
 
+/** "1,250.00 USD", as Wise and Rise write amounts. */
+const AMOUNT_SUFFIX = /(?<![$\d.,])(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})\s?(?:USD|USDC)\b/gi;
+
 function amountsIn(line: string): Cents[] {
-  return [...line.matchAll(AMOUNT)].map((m) => Number(m[1]!.replace(/,/g, "")) * 100 + Number(m[2] ?? 0));
+  const toCents = (m: RegExpMatchArray) => Number(m[1]!.replace(/,/g, "")) * 100 + Number(m[2] ?? 0);
+  return [...[...line.matchAll(AMOUNT)].map(toCents), ...[...line.matchAll(AMOUNT_SUFFIX)].map(toCents)];
 }
 
 /**
@@ -127,7 +146,7 @@ export function pickAmount(text: string, kind: "fee" | "payout"): Cents | null {
   const keys =
     kind === "fee"
       ? [/\b(grand )?total\b|amount (paid|charged)|total (paid|charged)|you paid|charged/i, /\bamount\b/i]
-      : [/(payout|withdrawal|transfer|payment) amount|amount (sent|paid|received|approved)|net (amount|payout)|you('ll| will)? receive/i, /\bamount\b|\bpayout\b/i];
+      : [/(payout|withdrawal|transfer|payment) amount|amount (sent|paid|received|approved)|net (amount|payout)|you('ll| will)? receive|sent you|paid you|you('ve| have)? received/i, /\bamount\b|\bpayout\b/i];
   for (const key of keys) {
     const found = lines.filter((l) => key.test(l)).flatMap(amountsIn).filter((c) => c > 0);
     // A total line usually has one amount; if several, the last is the total.
@@ -203,6 +222,19 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   if (!subjectIsReceipt && PROMO_SUBJECT.test(email.subject)) return skip;
   // A reminder that a charge is coming isn't the charge itself; the receipt comes later.
   if (UPCOMING_SUBJECT.test(email.subject)) return { ...skip, reason: "Reminder about an upcoming charge, skipped" };
+  // Payout services (Rise, Wise, Deel…): a payment into the trader's account from a firm
+  // the email names. Their other emails — invites, withdrawals to the bank, anything
+  // not about a prop firm — are skipped so nothing is counted twice.
+  const viaService = [senderDomain, ...quotedSenderDomains(text)].some((d) => !!d && PAYOUT_SERVICES.some((p) => p.domains.some((pd) => matchesDomain(d, pd))));
+  if (viaService && !firmFromDomain(senderDomain)) {
+    const named = firmFromText(all);
+    if (!named) return { ...skip, reason: "Payout service email that doesn’t name a prop firm, skipped" };
+    if (/\bwithdraw(al|n|ing)?\b|to your bank|cash(ed)? out/i.test(email.subject)) return { ...skip, firm: named, reason: "Withdrawal from your payout wallet, skipped (the payout was counted when it arrived)" };
+    if (amountsIn(text).length === 0) return { ...skip, firm: named, reason: "No payment amount (an invite or notice), skipped" };
+    const amount = pickAmount(text, "payout");
+    if (amount === null) return { ...base, firm: named, kind: "payout", amount: null, category: null, confident: false, skipped: false, reason: "Couldn’t find a single amount" };
+    return { ...base, firm: named, kind: "payout", amount, category: null, confident: true, skipped: false, reason: null };
+  }
   const mailingList = Boolean(email.listUnsubscribe) || UNSUBSCRIBE.test(text);
   const subjectSaysWhat = subjectIsReceipt || FEE.test(email.subject);
 
@@ -220,7 +252,9 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
 
   const amount = pickAmount(text, kind);
   // The subject says what was bought more reliably than the body (which may mention resets in small print).
-  const category = kind === "fee" ? feeCategory(email.subject) ?? feeCategory(text) : null;
+  // An order for an account of a given size ("Select Flex 50K") is a new account: an evaluation fee.
+  const accountOrder = /\b(order|purchase)\b/i.test(email.subject) && /\b\d{2,3}\s?k\b|\$\d{2,3},000\b/i.test(all);
+  const category = kind === "fee" ? feeCategory(email.subject) ?? feeCategory(text) ?? (accountOrder ? "evaluation_fee" : null) : null;
   const reason = !firm ? "Couldn’t tell which firm this is from" : amount === null ? "Couldn’t find a single amount" : kind === "fee" && !category ? "Couldn’t tell what the fee was for" : null;
   return { ...base, kind, amount, category, confident: reason === null, skipped: false, reason };
 }

@@ -7,7 +7,7 @@ import { SettingsForms } from "./settings-forms";
 import { Connections, type TradovateLinkView } from "./connections";
 import { isTradovateConfigured } from "@/lib/integrations/tradovate/config.server";
 import { inboundAddress, inboundConfig, inboundSetupProblems } from "@/lib/inbound/config.server";
-import { FIRM_EMAIL_IDENTITIES } from "@/lib/inbound/parse";
+import { FIRM_EMAIL_IDENTITIES, FIRM_SEARCH_NAMES, PAYOUT_SERVICES } from "@/lib/inbound/parse";
 import { Forwarding, type ForwardedEmailView } from "./forwarding";
 
 // "Try again" on a large batch of forwarded past receipts reads them all in this request.
@@ -82,6 +82,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         address={inbound && token ? inboundAddress(token, inbound.domain) : null}
         emails={forwardedViews}
         firmDomains={FIRM_EMAIL_IDENTITIES.map((f) => f.domains[0]!)}
+        payoutFilter={`from:(${PAYOUT_SERVICES.flatMap((p) => p.domains).join(" OR ")}) (${FIRM_SEARCH_NAMES.join(" OR ")})`}
       />
     </div>
   );
