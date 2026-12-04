@@ -6,6 +6,7 @@ import type { Account, DerivedAccount, Expense, ReceivedPayout } from "@/lib/dem
 import type { AccountDraft } from "@/lib/validation/account";
 import type { ExpenseInput } from "@/lib/validation/expense";
 import type { ImportPayload } from "@/lib/import/types";
+import type { ReceiptItem } from "@/lib/inbound/import-receipts";
 import type { RuleTemplate } from "@/lib/rules/template";
 import type { Entitlements } from "@/lib/billing/plans";
 import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
@@ -30,6 +31,8 @@ export interface WorkspaceActions {
   markNotificationsRead(ids: string[] | "all"): Promise<ActionResult>;
   deleteNotification(id: string): Promise<ActionResult>;
   updateNotificationPrefs(prefs: NotificationPrefs): Promise<ActionResult>;
+  /** Save fees and payouts read from past firm emails. Already-recorded ones are skipped. */
+  importReceipts(items: ReceiptItem[]): Promise<ActionResult<{ added: number; duplicates: number }>>;
   /** Save a CSV import for one account. Returns how many days and trades were written. */
   importCsv(accountId: string, payload: ImportPayload): Promise<ActionResult<{ days: number; trades: number }>>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Trash2 } from "lucide-react";
 import { Badge, Card, CardBody, CardHeader, CardTitle } from "@/components/ui/primitives";
@@ -35,8 +36,12 @@ const STATUS: Record<ForwardedEmailView["status"], { label: string; tone: "accen
   added: { label: "Added", tone: "accent" },
   needs_review: { label: "Needs review", tone: "warn" },
   duplicate: { label: "Already recorded", tone: "neutral" },
-  ignored: { label: "Not a fee or payout", tone: "neutral" },
+  ignored: { label: "Skipped", tone: "neutral" },
 };
+
+const isBundle = (e: ForwardedEmailView) => e.status === "ignored" && !!e.note?.startsWith("Bundle of ");
+/** Newsletters and notices: kept out of the way unless asked for. */
+const isSkipped = (e: ForwardedEmailView) => e.status === "ignored" && e.kind !== "gmail_confirmation" && !isBundle(e);
 
 const money = (c: number | null) => (c === null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -46,6 +51,9 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
   const [pending, start] = React.useTransition();
   const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = React.useState<string | null>(null);
+  const [showSkipped, setShowSkipped] = React.useState(false);
+  const skippedCount = emails.filter(isSkipped).length;
+  const visible = showSkipped ? emails : emails.filter((e) => !isSkipped(e));
   const run = (fn: () => Promise<{ ok: boolean; message: string }>) =>
     start(async () => {
       const r = await fn();
@@ -121,7 +129,22 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
               </li>
               <li>Payout emails from payment services (such as Rise or Deel) can be forwarded by hand; FundedHQ finds the firm’s name in the email.</li>
             </ol>
-            <p className="text-[11px] text-subtle">Gmail only forwards new emails this way. To add past fees and payouts, open each old receipt or payout email and forward it by hand to the same address; FundedHQ uses the original date when it can see it.</p>
+            <p className="text-[12px] text-subtle">Newsletters, promotions and rule notices from firms are skipped automatically, so only receipts and payouts are added.</p>
+
+            <div className="rounded-md border border-line bg-bg-2 p-3">
+              <h3 className="font-medium text-fg">Add your past receipts and payouts</h3>
+              <p className="mt-1 text-muted">Gmail only forwards new emails, so send your old ones once. It takes about a minute:</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+                <li>Paste the filter above into Gmail’s search bar and press Enter.</li>
+                <li>Tick the box above the email list to select the whole page.</li>
+                <li>Click <strong className="text-fg">⋮ (More)</strong> → <strong className="text-fg">Forward as attachment</strong>, paste your FundedHQ address and click <strong className="text-fg">Send</strong>.</li>
+                <li>Have more than one page? Go to the next page and repeat. Sending one twice is fine; nothing is counted twice.</li>
+              </ol>
+              <p className="mt-2 text-[12px] text-subtle">
+                Each receipt is added with its original date, and a summary appears below. Hundreds of emails? You can also{" "}
+                <Link href="/app/expenses#import-receipts" className="text-accent underline underline-offset-2">upload a Gmail export on the Expenses page</Link>.
+              </p>
+            </div>
           </>
         )}
 
@@ -137,11 +160,11 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
               <p className="text-muted">Nothing received yet.</p>
             ) : (
               <ul className="divide-y divide-line rounded-md border border-line">
-                {emails.map((e) => (
+                {visible.map((e) => (
                   <li key={e.id} className="flex items-start justify-between gap-3 px-3 py-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>
+                        {isBundle(e) ? <Badge tone="accent">Past emails</Badge> : <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>}
                         <span className="truncate">{e.subject || "(no subject)"}</span>
                       </div>
                       <div className="mt-0.5 text-[11px] text-subtle">
@@ -158,6 +181,11 @@ export function Forwarding({ available, address, emails, firmDomains, setupProbl
                 ))}
               </ul>
             )}
+            {skippedCount ? (
+              <Button variant="ghost" size="sm" className="mt-1" onClick={() => setShowSkipped((v) => !v)}>
+                {showSkipped ? "Hide skipped newsletters" : `Show ${skippedCount} skipped newsletter${skippedCount === 1 ? "" : "s"}`}
+              </Button>
+            ) : null}
             <div className="mt-3">
               <Button variant="ghost" size="sm" onClick={() => run(() => createForwardingAddressAction(true))} disabled={pending}>Replace my address</Button>
             </div>

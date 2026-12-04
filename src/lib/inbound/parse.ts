@@ -34,6 +34,8 @@ export interface InboundEmail {
   subject: string;
   text: string;
   html: string;
+  /** True when the email has a List-Unsubscribe header (mailing lists and newsletters do). */
+  listUnsubscribe?: boolean;
 }
 
 export type ParsedEmail =
@@ -46,6 +48,8 @@ export type ParsedEmail =
       amount: Cents | null;
       /** True when every part was clear enough to record without asking. */
       confident: boolean;
+      /** A newsletter, promotion or notice: not a fee or payout, so it's skipped quietly. */
+      skipped: boolean;
       /** Why it needs review, in plain words. */
       reason: string | null;
       /** An account identifier from the trader's list that appears in the email. */
@@ -135,6 +139,14 @@ export function pickAmount(text: string, kind: "fee" | "payout"): Cents | null {
 
 const PAYOUT = /\b(payout|withdrawal|you('ve| have) been paid|payment (has been )?(sent|processed|approved|issued)|funds (are )?on (the|their) way|transfer (sent|initiated|completed))\b/i;
 const FEE = /\b(receipt|invoice|order|purchase|payment (received|confirmation|successful)|thank you for your (order|purchase|payment)|subscription|renew(al|ed)?|charged?|activation|reset)\b/i;
+/** Subjects that say this is a receipt or payout, even when they also sound like marketing. */
+const RECEIPT_SUBJECT =
+  /\b(receipt|invoice|order (confirmation|confirmed|#|number|no\.?)|your order|payment (received|confirmation|confirmed|successful)|purchase (confirmation|confirmed)|thank you for your (order|purchase|payment)|payout|withdrawal|you('ve| have) been paid|renew(al|ed)|charged?)\b/i;
+/** Subjects of newsletters, promotions and notices. */
+const PROMO_SUBJECT =
+  /(\d+\s?% off|\b(sale|discount|promo(tion)?|coupon|deals?|black friday|cyber monday|giveaway|webinar|newsletter|101|tips?|guide|blog|podcast|livestream|live stream|announcement|announcing|introducing|new feature|news event|reminder|important:|heads up|don'?t miss|last chance|ends (today|tonight|soon)|join us|save \d+|limited time|exclusive offer|trading (rules?|update)|rule (change|update)|prohibited|maintenance|market (hours|holiday)|holiday (hours|schedule))\b)/i;
+const UNSUBSCRIBE = /\bunsubscribe\b|manage (your )?(email )?preferences|email preferences|opt out/i;
+
 const REFUND = /\b(refund(ed)?|chargeback|credit note)\b/i;
 const FAILED = /\b(payment (failed|declined)|declined|unsuccessful|past due|was not processed)\b/i;
 
@@ -179,18 +191,32 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   base.accountIdentifier = accountIdentifiers.find((id) => id.length >= 4 && lower.includes(id.toLowerCase())) ?? null;
 
   if (REFUND.test(email.subject) || FAILED.test(email.subject)) {
-    return { ...base, kind: "unknown", confident: false, reason: REFUND.test(email.subject) ? "Looks like a refund" : "Looks like a failed or declined payment" };
+    return { ...base, kind: "unknown", confident: false, skipped: false, reason: REFUND.test(email.subject) ? "Looks like a refund" : "Looks like a failed or declined payment" };
   }
+
+  const skip = { ...base, kind: "unknown" as const, confident: false, skipped: true, reason: "Newsletter or notice, skipped" };
+  const subjectIsReceipt = RECEIPT_SUBJECT.test(email.subject) || PAYOUT.test(email.subject);
+  // Promotions and notices ("Position Sizing 101", "Important: news event rules") never count.
+  if (!subjectIsReceipt && PROMO_SUBJECT.test(email.subject)) return skip;
+  const mailingList = Boolean(email.listUnsubscribe) || UNSUBSCRIBE.test(text);
+  const subjectSaysWhat = subjectIsReceipt || FEE.test(email.subject);
 
   // The subject decides first; the body only when the subject says nothing.
   const kind: "fee" | "payout" | "unknown" =
     PAYOUT.test(email.subject) ? "payout" : FEE.test(email.subject) ? "fee" : PAYOUT.test(text) && !FEE.test(text) ? "payout" : FEE.test(text) && !PAYOUT.test(text) ? "fee" : "unknown";
-  if (kind === "unknown") return { ...base, kind, confident: false, reason: "Couldn’t tell whether this is a fee or a payout" };
+  // A marketing email whose subject doesn't mention a purchase or payout ("Trade with us",
+  // body: "purchase an evaluation for $99") must not be recorded from its body alone.
+  if (!subjectSaysWhat && mailingList) return skip;
+  if (kind === "unknown") {
+    // Nothing that looks like money: a notice, not a receipt the trader needs to check.
+    if (amountsIn(text).length === 0) return skip;
+    return { ...base, kind, confident: false, skipped: false, reason: "Couldn’t tell whether this is a fee or a payout" };
+  }
 
   const amount = pickAmount(text, kind);
   const category = kind === "fee" ? feeCategory(all) : null;
   const reason = !firm ? "Couldn’t tell which firm this is from" : amount === null ? "Couldn’t find a single amount" : kind === "fee" && !category ? "Couldn’t tell what the fee was for" : null;
-  return { ...base, kind, amount, category, confident: reason === null, reason };
+  return { ...base, kind, amount, category, confident: reason === null, skipped: false, reason };
 }
 
 const TOKEN = /^[a-z0-9]{20,40}$/;

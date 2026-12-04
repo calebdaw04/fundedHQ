@@ -18,7 +18,7 @@ import {
   setBreachedAction,
   updateAccountAction,
 } from "@/app/app/actions";
-import { addExpenseAction, deleteExpenseAction,
+import { addExpenseAction, deleteExpenseAction, importReceiptsAction,
   deleteReceivedPayoutAction, importCsvAction, updateExpenseAction } from "@/app/app/data-actions";
 import { deleteNotificationAction, markNotificationsReadAction, updateNotificationPrefsAction } from "@/app/app/notification-actions";
 import type { AppNotification, NotificationPrefs } from "@/lib/notifications/types";
@@ -78,6 +78,7 @@ export function LiveWorkspaceProvider({
       removeExpense: (id) => deleteExpenseAction(id),
       removeReceivedPayout: (id) => deleteReceivedPayoutAction(id),
       importCsv: (id, payload) => importCsvAction(id, payload),
+      importReceipts: (items) => importReceiptsAction(items),
       markNotificationsRead: (ids) => markNotificationsReadAction(ids),
       deleteNotification: (id) => deleteNotificationAction(id),
       updateNotificationPrefs: (p) => updateNotificationPrefsAction(p),

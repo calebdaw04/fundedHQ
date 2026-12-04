@@ -7,6 +7,8 @@ import { can, FEATURE_LABEL, planFor, PLAN_NAME, type Feature } from "@/lib/bill
 import { accountIdSchema, latestAllowedDate } from "@/lib/validation/account";
 import { expenseInputSchema } from "@/lib/validation/expense";
 import { importPayloadSchema } from "@/lib/validation/import";
+import { receiptImportSchema } from "@/lib/validation/receipts";
+import { receiptKey } from "@/lib/inbound/import-receipts";
 import type { ActionResult } from "@/lib/validation/result";
 
 /*
@@ -98,6 +100,68 @@ export async function deleteReceivedPayoutAction(idInput: unknown): Promise<Acti
   await audit(s.supabase, s.user.id, "received_payout.delete", id.data);
   revalidateWorkspace();
   return { ok: true };
+}
+
+/**
+ * Saves fees and payouts read from past firm emails (a Gmail export read in the browser).
+ * Anything already recorded — same firm, type, amount and date — is skipped, so
+ * importing the same export twice changes nothing.
+ */
+export async function importReceiptsAction(input: unknown): Promise<ActionResult<{ added: number; duplicates: number }>> {
+  const s = await session();
+  if (!s) return SIGNED_OUT;
+  const gate = await needs(s.supabase, s.user.id, "expenses");
+  if (gate) return gate as ActionResult<{ added: number; duplicates: number }>;
+  const parsed = receiptImportSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? "Those receipts aren’t valid.");
+  const latest = latestAllowedDate();
+  if (parsed.data.some((r) => r.date > latest)) return FUTURE as ActionResult<{ added: number; duplicates: number }>;
+
+  const dates = parsed.data.map((r) => r.date).sort();
+  const [from, to] = [dates[0]!, dates[dates.length - 1]!];
+  const [exp, pay, acc] = await Promise.all([
+    s.supabase.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on").gte("incurred_on", from).lte("incurred_on", to),
+    s.supabase.from("received_payouts").select("firm_name, amount_cents, received_on").gte("received_on", from).lte("received_on", to),
+    s.supabase.from("trading_accounts").select("id, firm_name"),
+  ]);
+  if (exp.error || pay.error || acc.error) return dbError(exp.error ?? pay.error ?? acc.error, "We couldn’t check what’s already recorded. Try again.");
+  const firmOf = new Map(((acc.data ?? []) as { id: string; firm_name: string }[]).map((a) => [a.id, a.firm_name]));
+  const known = new Set<string>();
+  for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string }[]) {
+    const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name;
+    if (firm) known.add(receiptKey({ kind: "fee", firm, category: e.category as never, amount: Number(e.amount_cents), date: e.incurred_on }));
+  }
+  for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) {
+    known.add(receiptKey({ kind: "payout", firm: p.firm_name, category: null, amount: Number(p.amount_cents), date: p.received_on }));
+  }
+
+  const fees: Record<string, unknown>[] = [];
+  const payouts: Record<string, unknown>[] = [];
+  let duplicates = 0;
+  for (const r of parsed.data) {
+    const key = receiptKey(r);
+    if (known.has(key)) {
+      duplicates++;
+      continue;
+    }
+    known.add(key);
+    if (r.kind === "fee") {
+      fees.push({ user_id: s.user.id, account_id: null, firm_name: r.firm, category: r.category, description: `From email: ${r.subject}`.slice(0, 200), amount_cents: r.amount, incurred_on: r.date, source: "email" });
+    } else {
+      payouts.push({ user_id: s.user.id, firm_name: r.firm, received_on: r.date, amount_cents: r.amount, source: "email", note: r.subject || null });
+    }
+  }
+  for (let i = 0; i < fees.length; i += CHUNK) {
+    const { error } = await s.supabase.from("expenses").insert(fees.slice(i, i + CHUNK));
+    if (error) return dbError(error, "We couldn’t save the fees. Try again; anything already saved won’t be added twice.");
+  }
+  for (let i = 0; i < payouts.length; i += CHUNK) {
+    const { error } = await s.supabase.from("received_payouts").insert(payouts.slice(i, i + CHUNK));
+    if (error) return dbError(error, "We couldn’t save the payouts. Try again; anything already saved won’t be added twice.");
+  }
+  await audit(s.supabase, s.user.id, "receipts.import", null, { added: fees.length + payouts.length, duplicates });
+  revalidateWorkspace();
+  return { ok: true, data: { added: fees.length + payouts.length, duplicates } };
 }
 
 const CHUNK = 500;

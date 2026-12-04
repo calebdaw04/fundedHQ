@@ -6,8 +6,9 @@ import { localToday } from "@/lib/utils";
 import { createDemoAccounts, createDemoExpenses, newId } from "./data";
 import { deriveAccount, feesByAccount, type Account, type DerivedAccount, type Expense, type ReceivedPayout } from "./model";
 
-/** The demo has no forwarded emails, so no cash received outside account ledgers. */
-const DEMO_RECEIVED_PAYOUTS: ReceivedPayout[] = [];
+import type { ReceiptItem } from "@/lib/inbound/import-receipts";
+
+const EMPTY_RECEIVED: ReceivedPayout[] = [];
 import type { ImportPayload } from "@/lib/import/types";
 import { createDemoTemplates } from "./rule-templates";
 import { PUBLISHED_TEMPLATES } from "@/lib/rules/published-templates.generated";
@@ -29,6 +30,8 @@ interface DemoState {
   today: IsoDate;
   accounts: Account[];
   expenses: Expense[];
+  /** Cash received outside account ledgers; empty until past receipts are imported. */
+  receivedPayouts: ReceivedPayout[];
 }
 
 type Action =
@@ -45,6 +48,8 @@ type Action =
   | { type: "updateExpense"; id: string; expense: Omit<Expense, "id"> }
   | { type: "removeExpense"; id: string }
   | { type: "import"; accountId: string; payload: ImportPayload }
+  | { type: "importReceipts"; items: ReceiptItem[] }
+  | { type: "removeReceived"; id: string }
   | { type: "reset" };
 
 function touch(a: Account): Account {
@@ -150,6 +155,20 @@ function reducer(state: DemoState, action: Action): DemoState {
       return { ...state, expenses: state.expenses.map((e) => (e.id === action.id ? { ...action.expense, id: e.id } : e)) };
     case "removeExpense":
       return { ...state, expenses: state.expenses.filter((e) => e.id !== action.id) };
+    case "importReceipts":
+      return {
+        ...state,
+        expenses: [
+          ...state.expenses,
+          ...action.items.filter((r) => r.kind === "fee" && r.category).map((r) => ({ id: newId(), date: r.date, category: r.category!, description: `From email: ${r.subject}`.slice(0, 200), amount: r.amount, accountId: null, firm: r.firm, source: "email" as const })),
+        ],
+        receivedPayouts: [
+          ...state.receivedPayouts,
+          ...action.items.filter((r) => r.kind === "payout").map((r) => ({ id: newId(), date: r.date, firm: r.firm, amount: r.amount, source: "email" as const, note: r.subject })),
+        ],
+      };
+    case "removeReceived":
+      return { ...state, receivedPayouts: state.receivedPayouts.filter((p) => p.id !== action.id) };
     case "import":
       return map(action.accountId, (a) => ({ ...a, dataSource: "csv_import", ledger: { ...a.ledger, days: mergeImportedDays(a.ledger.days, action.payload) } }));
     case "reset":
@@ -159,7 +178,7 @@ function reducer(state: DemoState, action: Action): DemoState {
 
 function initialState(today: IsoDate): DemoState {
   const accounts = createDemoAccounts(today);
-  return { today, accounts, expenses: createDemoExpenses(today, accounts) };
+  return { today, accounts, expenses: createDemoExpenses(today, accounts), receivedPayouts: [] };
 }
 
 interface DemoContextValue {
@@ -260,7 +279,12 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
       addExpense: async (expense) => (dispatch({ type: "addExpense", expense }), OK),
       updateExpense: async (id, expense) => (dispatch({ type: "updateExpense", id, expense }), OK),
       removeExpense: async (id) => (dispatch({ type: "removeExpense", id }), OK),
-      removeReceivedPayout: async () => OK,
+      removeReceivedPayout: async (id) => (dispatch({ type: "removeReceived", id }), OK),
+      importReceipts: async (items) => {
+        // Skipping what's already recorded happens in the preview; the demo trusts it.
+        dispatch({ type: "importReceipts", items });
+        return { ok: true, data: { added: items.length, duplicates: 0 } };
+      },
       markNotificationsRead: async (ids) => {
         const list = ids === "all" ? notificationsRef.current.map((n) => n.id) : ids;
         setReadIds((prev) => new Set([...prev, ...list]));
@@ -291,7 +315,7 @@ export function DemoProvider({ children, basePath = "/demo" }: { children: React
     accounts: value.accounts,
     derived,
     expenses: value.expenses,
-    receivedPayouts: DEMO_RECEIVED_PAYOUTS,
+    receivedPayouts: state?.receivedPayouts ?? EMPTY_RECEIVED,
     ruleTemplates: DEMO_TEMPLATES,
     notifications,
     notificationPrefs: prefs,

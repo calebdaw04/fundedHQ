@@ -6,7 +6,8 @@ import { verifySvix } from "@/lib/inbound/svix";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+// A bundle of past receipts (many emails forwarded as attachments) takes longer than one email.
+export const maxDuration = 60;
 
 /**
  * Resend `email.received` webhook for forwarded firm emails. Only requests signed

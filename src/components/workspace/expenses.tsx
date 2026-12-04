@@ -16,6 +16,7 @@ import { Card, CardBody, CardHeader, CardTitle, Field, Input, Select } from "@/c
 import { EmptyState, Kpi, PageHeader } from "@/components/app/page-header";
 import { Pnl } from "@/components/app/status";
 import { downloadText } from "./filters";
+import { ImportReceipts } from "./import-receipts";
 import { shortDate } from "@/lib/utils";
 
 type Range = "month" | "3m" | "ytd" | "all";
@@ -107,6 +108,8 @@ export function ExpensesView() {
           </section>
 
           <FirmLifetimeCard firms={lifetime} forwardingHref={mode === "live" ? `${basePath}/settings#forwarding` : null} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+
+          <ImportReceipts forwardingHref={mode === "live" ? `${basePath}/settings#forwarding` : null} />
 
           {receivedPayouts.length ? (
             <Card>

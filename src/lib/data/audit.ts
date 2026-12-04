@@ -9,6 +9,7 @@ export const ENTITY_BY_PREFIX: Record<string, string> = {
   user: "user",
   integration: "integration",
   received_payout: "received_payout",
+  receipts: "expense",
   forwarding: "inbound_address",
 };
 

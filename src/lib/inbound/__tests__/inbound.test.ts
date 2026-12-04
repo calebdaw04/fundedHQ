@@ -37,6 +37,19 @@ describe("reading forwarded firm emails", () => {
     expect(parseFirmEmail(email("hello@topstep.com", "Market update", "Futures were up today."))).toMatchObject({ kind: "unknown", confident: false });
   });
 
+  it("skips newsletters, promotions and notices instead of asking for review", () => {
+    const tpt = (subject: string, text: string) => parseFirmEmail(email("news@takeprofittrader.com", subject, text));
+    expect(tpt("Position Sizing 101", "How to size your trades. Unsubscribe")).toMatchObject({ skipped: true, kind: "unknown" });
+    expect(tpt("Important: Prohibited Trading During News Event | Non-Farm Employment Change", "Trading is restricted around the release.")).toMatchObject({ skipped: true });
+    expect(tpt("Black Friday: 60% off every evaluation", "Purchase a 50K Test for $99. Use code BF60.")).toMatchObject({ skipped: true });
+    // A marketing email whose subject says nothing about a purchase isn't recorded from its body.
+    expect(parseFirmEmail({ ...email("hello@topstep.com", "Ready to trade?", "Purchase a Trading Combine today for $49."), listUnsubscribe: true })).toMatchObject({ skipped: true });
+    // Real receipts still count, even from a mailing-list sender.
+    expect(parseFirmEmail({ ...email("billing@topstep.com", "Your Topstep receipt", "Trading Combine 50K\nTotal $49.00\nUnsubscribe"), listUnsubscribe: true })).toMatchObject({ kind: "fee", confident: true, skipped: false });
+    // Money mentioned but unclear: still asks for review.
+    expect(parseFirmEmail(email("billing@topstep.com", "Account notice", "Your balance is $49.00"))).toMatchObject({ skipped: false, reason: "Couldn’t tell whether this is a fee or a payout" });
+  });
+
   it("links a fee to an account whose identifier appears in the email", () => {
     const p = parseFirmEmail(email("billing@apextraderfunding.com", "Receipt", "Activation for APX-50K-PA-0412\nTotal $85.00"), ["APX-50K-PA-0412", "OTHER"]);
     expect(p).toMatchObject({ accountIdentifier: "APX-50K-PA-0412" });
