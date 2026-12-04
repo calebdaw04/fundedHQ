@@ -50,8 +50,11 @@ describe("reading forwarded firm emails", () => {
     expect(parseFirmEmail(email("billing@topstep.com", "Your Trading Combine Subscription Renews Soon", "Your subscription renews on Dec 16 for $89.25. Need a reset? Visit your dashboard."))).toMatchObject({ skipped: true });
     // The subject decides what the fee was for, not small print in the body.
     expect(parseFirmEmail(email("billing@topstep.com", "Your Trading Combine receipt", "Trading Combine 50K\nTotal $89.25\nResets are available any time."))).toMatchObject({ category: "evaluation_fee", amount: 8_925 });
-    // Money mentioned but unclear: still asks for review.
-    expect(parseFirmEmail(email("billing@topstep.com", "Account notice", "Your balance is $49.00"))).toMatchObject({ skipped: false, reason: "Couldn’t tell whether this is a fee or a payout" });
+    // Notices that mention money (balances, limits) aren't receipts.
+    expect(parseFirmEmail(email("billing@topstep.com", "Account notice", "Your balance is $49.00"))).toMatchObject({ skipped: true });
+    for (const subject of ["Your Tradeify account has been breached", "Your Tradovate account is ready", "Trading Combine: Rule Violation Notice", "Your subscription has been canceled", "You could request a payout tonight", "Trading PPI? New Position Limits to Know", "$66 For A 25K Account"]) {
+      expect(parseFirmEmail(email("hello@tradeify.co", subject, "Balance $50,000. Max loss $2,000. Payout $500."))).toMatchObject({ skipped: true });
+    }
   });
 
   it("reads payouts from payout services and skips their other emails", () => {
@@ -60,10 +63,20 @@ describe("reading forwarded firm emails", () => {
     expect(parseFirmEmail(email("no-reply@riseworks.io", "You've been invited to join Tradeify Holdings, Corp", "Accept the invite to get paid."))).toMatchObject({ skipped: true });
     expect(parseFirmEmail(email("no-reply@riseworks.io", "Your withdrawal is complete", "Tradeify payout $2,000.00 sent to your bank."))).toMatchObject({ skipped: true });
     expect(parseFirmEmail(email("noreply@wise.com", "You received money", "Alex sent you 50.00 USD."))).toMatchObject({ skipped: true });
+    // Senders we don't list, worded the way payout services word it.
+    expect(parseFirmEmail(email("hello@payments.example.io", "Payment Received: $861.75 from Tradeify Holdings, Corp", "You received $861.75 from Tradeify Holdings, Corp."))).toMatchObject({ kind: "payout", firm: "Tradeify", amount: 86_175, confident: true });
+    expect(parseFirmEmail(email("team@payments.example.io", "TopstepTrader LLC just paid you", "TopstepTrader LLC paid you $1,000.00"))).toMatchObject({ kind: "payout", firm: "Topstep", amount: 100_000 });
+    expect(parseFirmEmail(email("team@payments.example.io", "Your withdraw is pending", "Withdrawing $861.75 from Tradeify Holdings"))).toMatchObject({ skipped: true });
+  });
+
+  it("reads the price, not the account size, from a purchase email", () => {
+    const text = "Welcome to your FundedNext Futures Challenge!\nAccount Size: $50,000\nProfit Target: $3,000\nMax Loss: $2,500\nPrice: $99.99\nReset any time.";
+    expect(parseFirmEmail(email("noreply@fundednext.com", "Payment Successful! Welcome to Your New FundedNext Futures Challenge! - FNFTCH123", text))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: 9_999, confident: true });
   });
 
   it("treats an order for an account of a given size as an evaluation fee", () => {
     expect(parseFirmEmail(email("orders@tradeify.co", "Your Tradeify order is confirmed", "Select Flex 50K\nTotal $104.40"))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: 10_440, confident: true });
+    expect(parseFirmEmail(email("orders@tradeify.co", "Your Tradeify order is confirmed", "Item: Select Flex\nSubtotal $116.00\nDiscount -$11.60\nTotal $104.40"))).toMatchObject({ category: "evaluation_fee", amount: 10_440, confident: true });
   });
 
   it("links a fee to an account whose identifier appears in the email", () => {

@@ -183,13 +183,16 @@ async function recordAttachedEmails(admin: Admin, userId: string, accounts: Acco
       const read = readEmail(userId, accounts, msg, at, msg.date);
       // A Gmail confirmation can't arrive as an attachment; treat it as not a receipt.
       if (read.log.kind === "gmail_confirmation") Object.assign(read.log, { kind: "unknown", status: "ignored", note: "Not a fee or payout" });
-      return { ...read, providerId: idOf(i) };
+      return { ...read, providerId: idOf(i), messageId: msg.messageId };
     })
     .filter((it) => !already.has(it.providerId));
 
   // What's already recorded in the date range these emails cover.
   const dates = items.flatMap((it) => (it.fee ? [it.fee.incurred_on] : it.payout ? [it.payout.received_on] : [])).sort();
-  const known = new Set<string>();
+  // How many of each receipt are already recorded: two real purchases on the same day
+  // for the same amount are two receipts, but the same email sent again is one.
+  const known = new Map<string, number>();
+  const bump = (k: string) => known.set(k, (known.get(k) ?? 0) + 1);
   if (dates.length) {
     const [from, to] = [dates[0]!, dates[dates.length - 1]!];
     const firmOf = new Map(accounts.map((a) => [a.id, a.firm_name]));
@@ -200,21 +203,28 @@ async function recordAttachedEmails(admin: Admin, userId: string, accounts: Acco
     if (exp.error || pay.error) throw new Error(`Could not check existing records: ${(exp.error ?? pay.error)!.message}`);
     for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string }[]) {
       const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name;
-      if (firm) known.add(feeKey(firm, e.category, Number(e.amount_cents), e.incurred_on));
+      if (firm) bump(feeKey(firm, e.category, Number(e.amount_cents), e.incurred_on));
     }
-    for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) known.add(payoutKey(p.firm_name, Number(p.amount_cents), p.received_on));
+    for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) bump(payoutKey(p.firm_name, Number(p.amount_cents), p.received_on));
   }
 
-  // In order, so two copies of the same receipt in one bundle count once.
   const fees: { row: FeeRow; log: Log }[] = [];
   const payouts: { row: PayoutRow; log: Log }[] = [];
+  const seenMessages = new Set<string>();
   for (const it of items) {
     if (!it.key) continue;
-    if (known.has(it.key)) {
+    // The same email twice in one bundle counts once.
+    if (it.messageId && seenMessages.has(it.messageId)) {
       it.log.status = "duplicate";
       continue;
     }
-    known.add(it.key);
+    if (it.messageId) seenMessages.add(it.messageId);
+    const left = known.get(it.key) ?? 0;
+    if (left > 0) {
+      known.set(it.key, left - 1);
+      it.log.status = "duplicate";
+      continue;
+    }
     if (it.fee) fees.push({ row: it.fee, log: it.log });
     else if (it.payout) payouts.push({ row: it.payout, log: it.log });
   }

@@ -55,6 +55,15 @@ export async function deleteForwardedEmailAction(id: string): Promise<Forwarding
   return { ok: true, message: "Removed." };
 }
 
+/** Clears every "Needs review" line from the log (nothing on Expenses changes). */
+export async function clearReviewEmailsAction(): Promise<ForwardingResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("inbound_emails").delete().eq("status", "needs_review").or("note.is.null,note.neq.Processing");
+  if (error) return { ok: false, message: "Couldn’t clear the list. Try again." };
+  revalidatePath("/app/settings");
+  return { ok: true, message: "Cleared. Forward those emails again to have them read with the latest fixes." };
+}
+
 /**
  * Reads a forwarded email again when an earlier attempt was cut off and it's stuck on
  * "Processing" (e.g. a large batch of past receipts). Nothing is counted twice.

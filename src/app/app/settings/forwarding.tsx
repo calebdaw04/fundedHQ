@@ -7,7 +7,7 @@ import { Copy, Trash2 } from "lucide-react";
 import { Badge, Card, CardBody, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { EXPENSE_LABEL, type ExpenseCategory } from "@/lib/demo/model";
-import { createForwardingAddressAction, deleteForwardedEmailAction, retryForwardedEmailAction } from "./forwarding-actions";
+import { clearReviewEmailsAction, createForwardingAddressAction, deleteForwardedEmailAction, retryForwardedEmailAction } from "./forwarding-actions";
 
 export interface ForwardedEmailView {
   id: string;
@@ -166,7 +166,12 @@ export function Forwarding({ available, address, emails, firmDomains, payoutFilt
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xs font-medium text-subtle">Forwarded emails</h3>
-              <Button variant="ghost" size="sm" onClick={() => router.refresh()}>Refresh</Button>
+              <div className="flex items-center gap-1">
+                {emails.some((e) => e.status === "needs_review" && !isProcessing(e)) ? (
+                  <Button variant="ghost" size="sm" onClick={() => run(() => clearReviewEmailsAction())} disabled={pending}>Clear “Needs review”</Button>
+                ) : null}
+                <Button variant="ghost" size="sm" onClick={() => router.refresh()}>Refresh</Button>
+              </div>
             </div>
             {emails.length === 0 ? (
               <p className="text-muted">Nothing received yet.</p>

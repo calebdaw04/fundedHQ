@@ -45,14 +45,18 @@ export interface ReceiptPreview {
 
 export const receiptKey = (r: Pick<ReceiptItem, "kind" | "firm" | "category" | "amount" | "date">) => `${r.kind}|${r.firm}|${r.kind === "fee" ? r.category : ""}|${r.amount}|${r.date}`;
 
-/** Keys of what's already recorded, so the same receipt is never added twice. */
-export function existingKeys(expenses: readonly Expense[], receivedPayouts: readonly ReceivedPayout[], firmOfAccount: (id: string) => string | undefined): Set<string> {
-  const keys = new Set<string>();
+/**
+ * How many of each receipt are already recorded. Counts, not a set: two real purchases on
+ * the same day for the same amount are two receipts.
+ */
+export function existingKeys(expenses: readonly Expense[], receivedPayouts: readonly ReceivedPayout[], firmOfAccount: (id: string) => string | undefined): Map<string, number> {
+  const keys = new Map<string, number>();
+  const bump = (k: string) => keys.set(k, (keys.get(k) ?? 0) + 1);
   for (const e of expenses) {
     const firm = e.accountId ? firmOfAccount(e.accountId) ?? e.firm : e.firm;
-    if (firm) keys.add(receiptKey({ kind: "fee", firm, category: e.category, amount: e.amount, date: e.date }));
+    if (firm) bump(receiptKey({ kind: "fee", firm, category: e.category, amount: e.amount, date: e.date }));
   }
-  for (const p of receivedPayouts) keys.add(receiptKey({ kind: "payout", firm: p.firm, category: null, amount: p.amount, date: p.date }));
+  for (const p of receivedPayouts) bump(receiptKey({ kind: "payout", firm: p.firm, category: null, amount: p.amount, date: p.date }));
   return keys;
 }
 
@@ -60,8 +64,9 @@ export function existingKeys(expenses: readonly Expense[], receivedPayouts: read
  * Sorts emails into rows to add, already recorded, needing review and skipped.
  * Emails with no date, or dated after `today`, aren't added automatically.
  */
-export function previewReceipts(messages: readonly RawMessage[], known: ReadonlySet<string>, today: IsoDate): ReceiptPreview {
-  const seen = new Set(known);
+export function previewReceipts(messages: readonly RawMessage[], known: ReadonlyMap<string, number>, today: IsoDate): ReceiptPreview {
+  const left = new Map(known);
+  const seenMessages = new Set<string>();
   const rows: PreviewRow[] = [];
   let otherEmails = 0;
   messages.forEach((m, i) => {
@@ -76,8 +81,14 @@ export function previewReceipts(messages: readonly RawMessage[], known: Readonly
     if (!base.date || base.date > today) return rows.push({ ...base, status: "review", reason: "Couldn’t read the email’s date" });
     const item: ReceiptItem = { kind: p.kind, firm: p.firm, category: p.kind === "fee" ? p.category : null, amount: p.amount, date: base.date, subject: base.subject.slice(0, 200) };
     const key = receiptKey(item);
-    if (seen.has(key)) return rows.push({ ...base, status: "duplicate", item });
-    seen.add(key);
+    // The same email twice counts once; an already-recorded receipt isn't added again.
+    if (m.messageId && seenMessages.has(m.messageId)) return rows.push({ ...base, status: "duplicate", item });
+    if (m.messageId) seenMessages.add(m.messageId);
+    const n = left.get(key) ?? 0;
+    if (n > 0) {
+      left.set(key, n - 1);
+      return rows.push({ ...base, status: "duplicate", item });
+    }
     rows.push({ ...base, status: "add", item });
   });
   rows.sort((a, b) => ((a.date ?? "") < (b.date ?? "") ? 1 : (a.date ?? "") > (b.date ?? "") ? -1 : 0));

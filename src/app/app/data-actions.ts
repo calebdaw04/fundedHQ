@@ -126,25 +126,28 @@ export async function importReceiptsAction(input: unknown): Promise<ActionResult
   ]);
   if (exp.error || pay.error || acc.error) return dbError(exp.error ?? pay.error ?? acc.error, "We couldn’t check what’s already recorded. Try again.");
   const firmOf = new Map(((acc.data ?? []) as { id: string; firm_name: string }[]).map((a) => [a.id, a.firm_name]));
-  const known = new Set<string>();
+  const known = new Map<string, number>();
+  const bump = (k: string) => known.set(k, (known.get(k) ?? 0) + 1);
   for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string }[]) {
     const firm = (e.account_id ? firmOf.get(e.account_id) : null) ?? e.firm_name;
-    if (firm) known.add(receiptKey({ kind: "fee", firm, category: e.category as never, amount: Number(e.amount_cents), date: e.incurred_on }));
+    if (firm) bump(receiptKey({ kind: "fee", firm, category: e.category as never, amount: Number(e.amount_cents), date: e.incurred_on }));
   }
   for (const p of (pay.data ?? []) as { firm_name: string; amount_cents: number; received_on: string }[]) {
-    known.add(receiptKey({ kind: "payout", firm: p.firm_name, category: null, amount: Number(p.amount_cents), date: p.received_on }));
+    bump(receiptKey({ kind: "payout", firm: p.firm_name, category: null, amount: Number(p.amount_cents), date: p.received_on }));
   }
 
   const fees: Record<string, unknown>[] = [];
   const payouts: Record<string, unknown>[] = [];
   let duplicates = 0;
   for (const r of parsed.data) {
+    // The browser already left out emails sent twice; here, skip as many as are already saved.
     const key = receiptKey(r);
-    if (known.has(key)) {
+    const left = known.get(key) ?? 0;
+    if (left > 0) {
+      known.set(key, left - 1);
       duplicates++;
       continue;
     }
-    known.add(key);
     if (r.kind === "fee") {
       fees.push({ user_id: s.user.id, account_id: null, firm_name: r.firm, category: r.category, description: `From email: ${r.subject}`.slice(0, 200), amount_cents: r.amount, incurred_on: r.date, source: "email" });
     } else {

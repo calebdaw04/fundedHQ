@@ -4,7 +4,7 @@ import { existingKeys, previewReceipts, receiptKey } from "@/lib/inbound/import-
 import { receiptImportSchema } from "@/lib/validation/receipts";
 
 const eml = (from: string, subject: string, date: string, body: string, extra = "") =>
-  [`From: ${from}`, `To: me@gmail.com`, `Subject: ${subject}`, `Date: ${date}`, extra, `MIME-Version: 1.0`, `Content-Type: text/plain; charset=utf-8`, ``, body].filter((l, i) => l !== "" || i > 4).join("\r\n");
+  [`From: ${from}`, `To: me@gmail.com`, `Subject: ${subject}`, `Date: ${date}`, `Message-ID: <${subject.replace(/\W/g, "")}@mail.test>`, extra, `MIME-Version: 1.0`, `Content-Type: text/plain; charset=utf-8`, ``, body].filter((l, i) => l !== "" || i > 5).join("\r\n");
 
 const receipt = eml("Topstep <billing@topstep.com>", "Your Topstep receipt", "Mon, 3 Mar 2025 21:14:00 -0500", "Trading Combine 50K\nTotal $49.00");
 const payout = eml("Rise <notifications@riseworks.io>", "Your payout has been sent", "Tue, 15 Apr 2025 10:00:00 +0000", "Take Profit Trader sent you a payment.\nPayout amount: $1,250.00");
@@ -85,9 +85,20 @@ describe("previewing past receipts", () => {
     expect(by("skipped")).toHaveLength(1);
   });
 
+  it("adds two real purchases on the same day, but not the same email twice", async () => {
+    const second = receipt.replace("Message-ID: <YourTopstepreceipt@mail.test>", "Message-ID: <another@mail.test>");
+    const msgs = await Promise.all([receipt, second, receipt].map(parseRawEmail));
+    const { rows } = previewReceipts(msgs, new Map(), "2026-12-04");
+    expect(rows.filter((r) => r.status === "add")).toHaveLength(2);
+    expect(rows.filter((r) => r.status === "duplicate")).toHaveLength(1);
+    // One of the two is already recorded: only the other is added.
+    const known = new Map([["fee|Topstep|evaluation_fee|4900|2025-03-03", 1]]);
+    expect(previewReceipts(msgs, known, "2026-12-04").rows.filter((r) => r.status === "add")).toHaveLength(1);
+  });
+
   it("doesn't add emails dated in the future", async () => {
     const m = await parseRawEmail(receipt);
-    expect(previewReceipts([m], new Set(), "2025-01-01").rows[0]).toMatchObject({ status: "review" });
+    expect(previewReceipts([m], new Map(), "2025-01-01").rows[0]).toMatchObject({ status: "review" });
   });
 
   it("matches what the server checks", () => {
