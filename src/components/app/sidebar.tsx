@@ -3,12 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, Menu, X } from "lucide-react";
+import { ChevronsLeft, LifeBuoy, Menu, X } from "lucide-react";
 import { navHref, WORKSPACE_NAV } from "./nav";
 import { useWorkspace } from "@/lib/workspace/context";
 import { can, planFor, PLAN_NAME } from "@/lib/billing/plans";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
+import { site } from "@/lib/site";
 
 function NavLinks({ basePath, collapsed, onNavigate }: { basePath: string; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -52,6 +53,29 @@ function NavLinks({ basePath, collapsed, onNavigate }: { basePath: string; colla
   );
 }
 
+function SupportLink({ collapsed }: { collapsed: boolean }) {
+  return (
+    <a
+      href={`mailto:${site.supportEmail}`}
+      title={collapsed ? `Contact support: ${site.supportEmail}` : undefined}
+      className={cn(
+        "flex items-center gap-2.5 border-t border-line px-4 py-3 text-xs text-muted hover:text-fg",
+        collapsed && "justify-center px-0",
+      )}
+    >
+      <LifeBuoy className="size-4 shrink-0" aria-hidden />
+      {collapsed ? (
+        <span className="sr-only">Contact support: {site.supportEmail}</span>
+      ) : (
+        <span className="min-w-0">
+          <span className="block text-fg">Contact support</span>
+          <span className="block truncate text-subtle">{site.supportEmail}</span>
+        </span>
+      )}
+    </a>
+  );
+}
+
 export function Sidebar({ basePath }: { basePath: string }) {
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -70,6 +94,7 @@ export function Sidebar({ basePath }: { basePath: string }) {
         <nav className="flex-1 overflow-y-auto p-2" aria-label="Workspace">
           <NavLinks basePath={basePath} collapsed={collapsed} />
         </nav>
+        <SupportLink collapsed={collapsed} />
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
@@ -100,6 +125,7 @@ export function Sidebar({ basePath }: { basePath: string }) {
             <nav className="flex-1 overflow-y-auto p-2" aria-label="Workspace">
               <NavLinks basePath={basePath} collapsed={false} onNavigate={() => setMobileOpen(false)} />
             </nav>
+            <SupportLink collapsed={false} />
           </div>
         </div>
       ) : null}

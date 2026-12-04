@@ -195,5 +195,5 @@ Provider adapter interface (authentication, account discovery, balance, equity, 
 ## Domain, email and legal contact (2026-12-04)
 
 - Live at `https://www.tryfundedhq.com` (apex redirects to www). Resend sending domain `tryfundedhq.com` verified; `EMAIL_FROM` is `FundedHQ <support@tryfundedhq.com>`. Google Workspace handles the `support@` inbox (alias of the owner's mailbox).
-- Terms and Privacy now list `support@tryfundedhq.com` as the contact (`site.supportEmail`), and the footer has a Contact link. Checked with ESLint and `tsc` on the owner's machine copy; Vitest couldn't run there (macOS-only native modules) and these changes touch no tested logic.
+- Terms and Privacy now list `support@tryfundedhq.com` as the contact (`site.supportEmail`), the footer has a Contact link, and the dashboard sidebar shows "Contact support" with the address (desktop, collapsed and mobile). Checked with ESLint and `tsc` on the owner's machine copy; Vitest couldn't run there (macOS-only native modules) and these changes touch no tested logic.
 - To do before live payments: add the LLC's legal name and the refund policy to the Terms once the LLC is formed.
