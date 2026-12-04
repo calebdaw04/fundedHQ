@@ -4,6 +4,7 @@ export const site = {
   description:
     "Track funded and evaluation accounts across prop firms, monitor drawdowns, estimate payout eligibility and run your trading business from one dashboard.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  supportEmail: "support@tryfundedhq.com",
 };
 
 export type IntegrationStatus = "not_available" | "planned" | "verified";

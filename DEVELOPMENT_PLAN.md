@@ -191,3 +191,9 @@ Provider adapter interface (authentication, account discovery, balance, equity, 
 - Prop firms don't offer an API for purchases or payouts, so each user gets a private forwarding address (Settings → Forward firm emails) and a Gmail filter for every firm's sender domain. Resend receiving posts `email.received` to `/api/inbound/email` (Svix signature checked); the server fetches the email, reads it with `src/lib/inbound/parse.ts` and adds a fee (expense with the firm) or a received payout. Unclear emails are listed as "Needs review"; duplicates and retries are skipped. Gmail's forwarding confirmation code is shown in Settings.
 - Migration `20261204000000_email_forwarding.sql`: `expenses.firm_name` and `source`, `received_payouts`, `inbound_addresses`, `inbound_emails` (no bodies stored). Expenses can now be tagged with a firm without an account; Lifetime by prop firm and cashflow count firm-tagged fees and received payouts.
 - To do: tune the reader with real receipts from each firm (formats differ), and consider Gmail connect later (needs Google's restricted-scope review).
+
+## Domain, email and legal contact (2026-12-04)
+
+- Live at `https://www.tryfundedhq.com` (apex redirects to www). Resend sending domain `tryfundedhq.com` verified; `EMAIL_FROM` is `FundedHQ <support@tryfundedhq.com>`. Google Workspace handles the `support@` inbox (alias of the owner's mailbox).
+- Terms and Privacy now list `support@tryfundedhq.com` as the contact (`site.supportEmail`), and the footer has a Contact link. Checked with ESLint and `tsc` on the owner's machine copy; Vitest couldn't run there (macOS-only native modules) and these changes touch no tested logic.
+- To do before live payments: add the LLC's legal name and the refund policy to the Terms once the LLC is formed.

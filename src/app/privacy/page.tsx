@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { PageShell } from "@/components/marketing/page-shell";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Privacy policy", alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (
-    <PageShell title="Privacy policy" updated="November 30, 2026">
+    <PageShell title="Privacy policy" updated="December 4, 2026">
       <p>This policy explains what information FundedHQ collects, why, and the choices you have.</p>
       <h2>Information we collect</h2>
       <ul>
@@ -28,7 +29,10 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <p>You can export your data or delete your account and its records at any time from Settings.</p>
       <h2>Contact</h2>
-      <p>Questions about privacy can be sent to the contact address listed on this site.</p>
+      <p>
+        Questions about privacy, or requests about your data, can be sent to{" "}
+        <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
+      </p>
     </PageShell>
   );
 }

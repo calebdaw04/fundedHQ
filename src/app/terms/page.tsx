@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { PageShell } from "@/components/marketing/page-shell";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Terms of service", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (
-    <PageShell title="Terms of service" updated="November 30, 2026">
+    <PageShell title="Terms of service" updated="December 4, 2026">
       <p>By using FundedHQ you agree to these terms.</p>
       <h2>The service</h2>
       <p>
@@ -30,6 +31,11 @@ export default function TermsPage() {
       <p>To the extent permitted by law, FundedHQ is not liable for trading losses, failed evaluations or payout decisions made by third parties.</p>
       <h2>Changes</h2>
       <p>We may update these terms and will notify you of material changes.</p>
+      <h2>Contact</h2>
+      <p>
+        Questions about these terms or your subscription can be sent to{" "}
+        <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
+      </p>
     </PageShell>
   );
 }

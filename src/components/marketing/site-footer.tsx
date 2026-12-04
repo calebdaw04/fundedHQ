@@ -4,7 +4,7 @@ import { site } from "@/lib/site";
 
 const groups: { title: string; links: [label: string, href: string][] }[] = [
   { title: "Product", links: [["Features", "/#features"], ["Supported firms", "/#firms"], ["Pricing", "/#pricing"], ["Demo", "/demo"]] },
-  { title: "Company", links: [["FAQ", "/#faq"], ["Log in", "/login"], ["Get started", "/signup"]] },
+  { title: "Company", links: [["FAQ", "/#faq"], ["Log in", "/login"], ["Get started", "/signup"], ["Contact", `mailto:${site.supportEmail}`]] },
   { title: "Legal", links: [["Privacy policy", "/privacy"], ["Terms of service", "/terms"], ["Risk disclaimer", "/disclaimer"]] },
 ];
 
@@ -23,7 +23,11 @@ export function SiteFooter() {
               <ul className="mt-3 space-y-2 text-sm">
                 {g.links.map(([label, href]) => (
                   <li key={href}>
-                    <Link href={href} className="text-muted hover:text-fg">{label}</Link>
+                    {href.startsWith("mailto:") ? (
+                      <a href={href} className="text-muted hover:text-fg">{label}</a>
+                    ) : (
+                      <Link href={href} className="text-muted hover:text-fg">{label}</Link>
+                    )}
                   </li>
                 ))}
               </ul>
