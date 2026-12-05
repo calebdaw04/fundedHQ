@@ -297,7 +297,8 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   if (!subjectIsReceipt && PROMO_SUBJECT.test(email.subject)) return skip;
   // Notices ("You could request a payout tonight", "Account breached") even when they say "payout",
   // unless the subject clearly confirms money moving.
-  if (NOTICE_SUBJECT.test(email.subject) && !CONFIRMED_SUBJECT.test(email.subject)) return skip;
+  // ("Trading Combine Account Credentials" is a notice unless it carries the charge for the purchase.)
+  if (NOTICE_SUBJECT.test(email.subject) && !CONFIRMED_SUBJECT.test(email.subject) && !(COMBINE_PURCHASE.test(email.subject) && BILLED.test(text))) return skip;
   if (PENDING_PAYOUT.test(email.subject) && !CONFIRMED_SUBJECT.test(email.subject)) return { ...skip, reason: "Payout still being processed, counted when it’s approved" };
   // A reminder that a charge is coming isn't the charge itself; the receipt comes later.
   if (UPCOMING_SUBJECT.test(email.subject)) return { ...skip, reason: "Reminder about an upcoming charge, skipped" };

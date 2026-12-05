@@ -44,6 +44,8 @@ Use a **new** project for production, not the one you test with.
 | `RESEND_API_KEY` | Resend → API keys | **no** |
 | `EMAIL_FROM` | e.g. `FundedHQ <alerts@yourdomain.com>` (verified domain) | no |
 | `CRON_SECRET` | any long random string (`openssl rand -hex 32`) | **no** |
+| `PLAID_CLIENT_ID`, `PLAID_SECRET` | from the Plaid dashboard (Keys). Never paste them in chat | **no** |
+| `PLAID_ENV`, `PLAID_ALLOW_PRODUCTION` | leave unset for Plaid's test banks. Real banks: `PLAID_ENV=production` and `PLAID_ALLOW_PRODUCTION=true`, only after Plaid approves production and the business exists | **no** |
 | `TRADOVATE_CLIENT_ID`, `TRADOVATE_CLIENT_SECRET` | from Tradovate, once FundedHQ is approved (see section 4b) | **no** |
 | `TRADOVATE_REDIRECT_URI` | `https://<your-domain>/api/integrations/tradovate/callback`, registered with Tradovate | **no** |
 | `INTEGRATION_ENCRYPTION_KEY` | `openssl rand -base64 32`; encrypts stored Tradovate tokens. Never change it without reconnecting everyone | **no** |

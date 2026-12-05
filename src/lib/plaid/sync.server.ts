@@ -82,12 +82,12 @@ export async function recordBankTransactions(admin: Admin, userId: string, itemI
   const expenseIds = new Map<Plan, string>();
   const payoutIds = new Map<Plan, string>();
   if (expensePlans.length) {
-    const { data, error } = await admin.from("expenses").insert(expensePlans.map((p) => p.expense)).select("id");
+    const { data, error } = await admin.from("expenses").insert(expensePlans.map((p) => p.expense!)).select("id");
     if (error) throw new Error(`Couldn’t save the fees: ${error.message}`);
     expensePlans.forEach((p, i) => expenseIds.set(p, (data as { id: string }[])[i]!.id));
   }
   if (payoutPlans.length) {
-    const { data, error } = await admin.from("received_payouts").insert(payoutPlans.map((p) => p.payout)).select("id");
+    const { data, error } = await admin.from("received_payouts").insert(payoutPlans.map((p) => p.payout!)).select("id");
     if (error) throw new Error(`Couldn’t save the payouts: ${error.message}`);
     payoutPlans.forEach((p, i) => payoutIds.set(p, (data as { id: string }[])[i]!.id));
   }
