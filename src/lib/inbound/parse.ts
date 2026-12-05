@@ -168,10 +168,16 @@ const FEE_PHRASES: RegExp[] = [
   // Topstep: "You have successfully been charged $89.25." (the next line quotes the monthly price)
   new RegExp(String.raw`\b(?:been|was|were) (?:successfully )?charged(?: you)?\W{0,3}${MONEY}`, "i"),
   new RegExp(String.raw`\b(?:we(?:'|’)ve|we have) (?:successfully )?charged(?: you)?\W{0,3}${MONEY}`, "i"),
+  // Topstep's older emails leave the dollar sign off: "You have successfully been charged 93.45."
+  new RegExp(String.raw`\b(?:been|was|were) (?:successfully )?charged\W{0,3}(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)`, "i"),
   // Topstep: "Your monthly payment of $89.25 was successfully processed"
   new RegExp(String.raw`\bpayment of ${MONEY} (?:was|has been) (?:successfully )?(?:processed|received|charged|paid)`, "i"),
   new RegExp(String.raw`\bpayment (?:was )?(?:successfully )?(?:processed|received) for ${MONEY}`, "i"),
 ];
+/** A billing sentence ("You have successfully been charged …"): a receipt even when the subject doesn't say so. */
+const BILLED = /\b(?:been|was|were) (?:successfully )?charged\b/i;
+/** Topstep subjects that announce a new Trading Combine purchase. */
+const COMBINE_PURCHASE = /\b(?:trading )?combine (?:started|account credentials)\b|\border confirmed\b/i;
 const TOTAL_PHRASE = new RegExp(String.raw`\btotal(?: (?:paid|charged|due|amount))?\W{0,6}${MONEY}`, "gi");
 
 function phraseAmount(text: string): Cents | null {
@@ -321,14 +327,15 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
     return { ...base, firm: named, kind: "payout", amount, category: null, confident: true, skipped: false, reason: null };
   }
   const mailingList = Boolean(email.listUnsubscribe) || UNSUBSCRIBE.test(text);
-  const subjectSaysWhat = subjectIsReceipt || FEE.test(email.subject);
+  const combinePurchase = COMBINE_PURCHASE.test(email.subject);
+  const subjectSaysWhat = subjectIsReceipt || FEE.test(email.subject) || combinePurchase;
 
   // The subject decides first; the body only when the subject says nothing.
   const kind: "fee" | "payout" | "unknown" =
-    SUBSCRIPTION_PAYMENT.test(email.subject) ? "fee" : PAYOUT.test(email.subject) ? "payout" : FEE.test(email.subject) ? "fee" : PAYOUT.test(text) && !FEE.test(text) ? "payout" : FEE.test(text) && !PAYOUT.test(text) ? "fee" : "unknown";
+    SUBSCRIPTION_PAYMENT.test(email.subject) || combinePurchase ? "fee" : PAYOUT.test(email.subject) ? "payout" : FEE.test(email.subject) ? "fee" : PAYOUT.test(text) && !FEE.test(text) ? "payout" : FEE.test(text) && !PAYOUT.test(text) ? "fee" : "unknown";
   // A marketing email whose subject doesn't mention a purchase or payout ("Trade with us",
   // body: "purchase an evaluation for $99") must not be recorded from its body alone.
-  if (!subjectSaysWhat && mailingList) return skip;
+  if (!subjectSaysWhat && mailingList && !BILLED.test(text)) return skip;
   // Neither a purchase nor a payout anywhere in it: a notice (account ready, breached,
   // balances), not something the trader needs to check.
   if (kind === "unknown") return { ...skip, reason: "Not a receipt or payout, skipped" };

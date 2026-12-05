@@ -82,4 +82,16 @@ describe("one payout, several notification emails", () => {
     expect(previewReceipts([apart[0]!], known, "2026-12-04").rows[0]).toMatchObject({ status: "duplicate" });
     expect(shiftDay("2025-12-31", 2)).toBe("2026-01-02");
   });
+
+  it("reads Topstep's other purchase layouts: credentials email, older no-dollar-sign charge, no price at all, Stripe receipt", () => {
+    const unsub = "\nNot a Topstep trader? Unsubscribe";
+    const cred = "Hi Caleb,\nAccount Name: 50KTC-V2-DLL-262166-68495480\nBilling information\nYou have successfully been charged $89.25. Your recurring payment of $85.00 + tax will be charged monthly starting on July 1, 2026." + unsub;
+    expect(parseFirmEmail(email(TOPSTEP, "Trading Combine Account Credentials", cred))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: 8_925, confident: true });
+    const old = "Hi Caleb,\nBILLING INFORMATION\nYou have successfully been charged 93.45. Your recurring payment of 89.00 + tax will be charged monthly starting on February 14, 2026." + unsub;
+    expect(parseFirmEmail(email(TOPSTEP, "Trading Combine Started!", old))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: 9_345, confident: true });
+    const bare = "Hi Caleb,\nYour Topstep Trading Combine account credentials are here.\nAccount Name: 50KTC-V2-262166-43710239" + unsub;
+    expect(parseFirmEmail(email(TOPSTEP, "Trading Combine Started!", bare))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: null, confident: false, skipped: false });
+    const receipt = "Receipt from Topstep, LLC\nReceipt #1923-6686\nAMOUNT PAID\n$156.45\nDATE PAID\nAug 26, 2025\nSUMMARY\nXFA Activation Fee × 1   $156.45\nAmount paid   $156.45";
+    expect(parseFirmEmail(email("Topstep, LLC <invoice+statements@stripe.com>", "Your Topstep, LLC receipt [#1923-6686]", receipt))).toMatchObject({ kind: "fee", firm: "Topstep", category: "activation_fee", amount: 15_645 });
+  });
 });
