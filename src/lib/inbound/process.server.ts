@@ -3,6 +3,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { ACCOUNT_FEE_CATEGORIES } from "@/lib/demo/model";
 import { parseFirmEmail, tokenFromRecipients, vendorOfDescription, type InboundEmail } from "./parse";
 import { attachedEmails, isResendDownloadUrl, type RawMessage } from "./mime";
+import { PAYOUT_WINDOW_DAYS, shiftDay } from "./import-receipts";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -82,6 +83,8 @@ type PayoutRow = { user_id: string; firm_name: string; received_on: string; amou
 /** Same receipt = same type, firm, category, amount and date. */
 const feeKey = (firm: string, category: string, amount: number, date: string) => `fee|${firm}|${category}|${amount}|${date}`;
 const payoutKey = (firm: string, amount: number, date: string) => `payout|${firm}|${amount}|${date}`;
+/** One payout comes with several emails over a day or two, so the same firm and amount within the window is one payout. */
+const nearPayoutKeys = (firm: string, amount: number, date: string) => Array.from({ length: PAYOUT_WINDOW_DAYS * 2 + 1 }, (_, i) => payoutKey(firm, amount, shiftDay(date, i - PAYOUT_WINDOW_DAYS)));
 
 /**
  * Reads one email without touching the database: the log row, and the fee or payout
@@ -148,7 +151,7 @@ async function recordEmail(admin: Admin, userId: string, accounts: Account[], em
       log.expense_id = (row as { id: string }).id;
     }
   } else if (payout) {
-    const { data: dupe } = await admin.from("received_payouts").select("id").eq("user_id", userId).eq("firm_name", payout.firm_name).eq("amount_cents", payout.amount_cents).eq("received_on", payout.received_on).limit(1);
+    const { data: dupe } = await admin.from("received_payouts").select("id").eq("user_id", userId).eq("firm_name", payout.firm_name).eq("amount_cents", payout.amount_cents).gte("received_on", shiftDay(payout.received_on, -PAYOUT_WINDOW_DAYS)).lte("received_on", shiftDay(payout.received_on, PAYOUT_WINDOW_DAYS)).limit(1);
     if (dupe?.length) log.status = "duplicate";
     else {
       const { data: row, error } = await admin.from("received_payouts").insert(payout).select("id").single();
@@ -207,7 +210,7 @@ async function recordAttachedEmails(admin: Admin, userId: string, accounts: Acco
     const firmOf = new Map(accounts.map((a) => [a.id, a.firm_name]));
     const [exp, pay] = await Promise.all([
       admin.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on, description").eq("user_id", userId).gte("incurred_on", from).lte("incurred_on", to),
-      admin.from("received_payouts").select("firm_name, amount_cents, received_on").eq("user_id", userId).gte("received_on", from).lte("received_on", to),
+      admin.from("received_payouts").select("firm_name, amount_cents, received_on").eq("user_id", userId).gte("received_on", shiftDay(from, -PAYOUT_WINDOW_DAYS)).lte("received_on", shiftDay(to, PAYOUT_WINDOW_DAYS)),
     ]);
     if (exp.error || pay.error) throw new Error(`Could not check existing records: ${(exp.error ?? pay.error)!.message}`);
     for (const e of (exp.data ?? []) as { account_id: string | null; firm_name: string | null; category: string; amount_cents: number; incurred_on: string; description: string | null }[]) {
@@ -228,6 +231,16 @@ async function recordAttachedEmails(admin: Admin, userId: string, accounts: Acco
       continue;
     }
     if (it.messageId) seenMessages.add(it.messageId);
+    if (it.payout) {
+      // Not counted: any near match is the same payout, however many emails announced it.
+      if (nearPayoutKeys(it.payout.firm_name, it.payout.amount_cents, it.payout.received_on).some((k) => (known.get(k) ?? 0) > 0)) {
+        it.log.status = "duplicate";
+        continue;
+      }
+      bump(it.key);
+      payouts.push({ row: it.payout, log: it.log });
+      continue;
+    }
     const left = known.get(it.key) ?? 0;
     if (left > 0) {
       known.set(it.key, left - 1);
@@ -235,7 +248,6 @@ async function recordAttachedEmails(admin: Admin, userId: string, accounts: Acco
       continue;
     }
     if (it.fee) fees.push({ row: it.fee, log: it.log });
-    else if (it.payout) payouts.push({ row: it.payout, log: it.log });
   }
 
   for (let i = 0; i < fees.length; i += CHUNK) {

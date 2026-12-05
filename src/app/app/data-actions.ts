@@ -8,7 +8,7 @@ import { accountIdSchema, latestAllowedDate } from "@/lib/validation/account";
 import { expenseInputSchema } from "@/lib/validation/expense";
 import { importPayloadSchema } from "@/lib/validation/import";
 import { receiptImportSchema } from "@/lib/validation/receipts";
-import { receiptKey } from "@/lib/inbound/import-receipts";
+import { nearPayoutKeys, PAYOUT_WINDOW_DAYS, receiptKey, shiftDay } from "@/lib/inbound/import-receipts";
 import { vendorOfDescription } from "@/lib/inbound/parse";
 import type { ActionResult } from "@/lib/validation/result";
 
@@ -122,7 +122,7 @@ export async function importReceiptsAction(input: unknown): Promise<ActionResult
   const [from, to] = [dates[0]!, dates[dates.length - 1]!];
   const [exp, pay, acc] = await Promise.all([
     s.supabase.from("expenses").select("account_id, firm_name, category, amount_cents, incurred_on, description").gte("incurred_on", from).lte("incurred_on", to),
-    s.supabase.from("received_payouts").select("firm_name, amount_cents, received_on").gte("received_on", from).lte("received_on", to),
+    s.supabase.from("received_payouts").select("firm_name, amount_cents, received_on").gte("received_on", shiftDay(from, -PAYOUT_WINDOW_DAYS)).lte("received_on", shiftDay(to, PAYOUT_WINDOW_DAYS)),
     s.supabase.from("trading_accounts").select("id, firm_name"),
   ]);
   if (exp.error || pay.error || acc.error) return dbError(exp.error ?? pay.error ?? acc.error, "We couldn’t check what’s already recorded. Try again.");
@@ -143,6 +143,16 @@ export async function importReceiptsAction(input: unknown): Promise<ActionResult
   for (const r of parsed.data) {
     // The browser already left out emails sent twice; here, skip as many as are already saved.
     const key = receiptKey(r);
+    if (r.kind === "payout") {
+      // One payout can come with several emails over a day or two: any near match is the same payout.
+      if (nearPayoutKeys(r.firm, r.amount, r.date).some((k) => (known.get(k) ?? 0) > 0)) {
+        duplicates++;
+        continue;
+      }
+      bump(key);
+      payouts.push({ user_id: s.user.id, firm_name: r.firm, received_on: r.date, amount_cents: r.amount, source: "email", note: r.subject || null });
+      continue;
+    }
     const left = known.get(key) ?? 0;
     if (left > 0) {
       known.set(key, left - 1);

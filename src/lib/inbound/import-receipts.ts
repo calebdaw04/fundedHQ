@@ -46,6 +46,17 @@ export interface ReceiptPreview {
   otherEmails: number;
 }
 
+/** A date moved by whole days (ISO dates, no time zone surprises). */
+export const shiftDay = (date: string, days: number): IsoDate => new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) as IsoDate;
+/**
+ * One payout comes with several emails over a day or two ("wants to send you money",
+ * "just paid you", "You got paid"), so the same firm and amount within this many days is one payout.
+ */
+export const PAYOUT_WINDOW_DAYS = 2;
+/** The keys a payout of this firm and amount would have on any day within the window. */
+export const nearPayoutKeys = (firm: string, amount: number, date: string): string[] =>
+  Array.from({ length: PAYOUT_WINDOW_DAYS * 2 + 1 }, (_, i) => receiptKey({ kind: "payout", firm, category: null, amount, date: shiftDay(date, i - PAYOUT_WINDOW_DAYS) }));
+
 export const receiptKey = (r: Pick<ReceiptItem, "kind" | "firm" | "category" | "amount" | "date">) => `${r.kind}|${r.firm}|${r.kind === "fee" ? r.category : ""}|${r.amount}|${r.date}`;
 
 /**
@@ -70,6 +81,7 @@ export function existingKeys(expenses: readonly Expense[], receivedPayouts: read
 export function previewReceipts(messages: readonly RawMessage[], known: ReadonlyMap<string, number>, today: IsoDate): ReceiptPreview {
   const left = new Map(known);
   const seenMessages = new Set<string>();
+  const addedPayouts = new Set<string>();
   const rows: PreviewRow[] = [];
   let otherEmails = 0;
   messages.forEach((m, i) => {
@@ -88,6 +100,12 @@ export function previewReceipts(messages: readonly RawMessage[], known: Readonly
     // The same email twice counts once; an already-recorded receipt isn't added again.
     if (m.messageId && seenMessages.has(m.messageId)) return rows.push({ ...base, status: "duplicate", item });
     if (m.messageId) seenMessages.add(m.messageId);
+    if (item.kind === "payout") {
+      // A payout is one payment however many emails announced it, so no counting: any near match is the same payout.
+      if (nearPayoutKeys(item.firm, item.amount, item.date).some((k) => (known.get(k) ?? 0) > 0 || addedPayouts.has(k))) return rows.push({ ...base, status: "duplicate", item });
+      addedPayouts.add(key);
+      return rows.push({ ...base, status: "add", item });
+    }
     const n = left.get(key) ?? 0;
     if (n > 0) {
       left.set(key, n - 1);

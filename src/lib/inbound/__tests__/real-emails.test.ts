@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseFirmEmail, pickAmount } from "@/lib/inbound/parse";
+import { nearPayoutKeys, previewReceipts, shiftDay } from "@/lib/inbound/import-receipts";
 
 const email = (from: string, subject: string, text: string) => ({ from, subject, text, html: "" });
 const TOPSTEP = "Topstep <account@info.topstep.com>";
@@ -46,5 +47,39 @@ describe("emails as the firms actually word them", () => {
   it("skips account notices that only sound like purchases", () => {
     expect(parseFirmEmail(email("FundedNext Futures <no-reply@fundednext.com>", "Challenge Round 1 complete! Let’s do it again.", "Round 1 is done."))).toMatchObject({ skipped: true });
     expect(parseFirmEmail(email("no-reply@lucidtrading.com", "Trading Account Active", "Your account is active."))).toMatchObject({ skipped: true });
+  });
+});
+
+describe("one payout, several notification emails", () => {
+  const rise = (subject: string, date: string, id: string) => ({
+    from: "Rise <notifications@riseworks.io>",
+    subject,
+    text: "TopstepTrader LLC\nAmount: 1,798.87 USD\nTopstep",
+    html: "",
+    date,
+    messageId: id,
+  });
+
+  it("skips the emails that say a payment is coming or paused, not arrived", () => {
+    const p = (subject: string) => parseFirmEmail(email("Rise <notifications@riseworks.io>", subject, "TopstepTrader LLC\nAmount: 1,798.87 USD"));
+    expect(p("TopstepTrader LLC wants to send you money")).toMatchObject({ skipped: true });
+    expect(p("Get ready to receive money")).toMatchObject({ skipped: true });
+    expect(p("Incoming payment paused")).toMatchObject({ skipped: true });
+    expect(p("TopstepTrader LLC just paid you")).toMatchObject({ kind: "payout", firm: "Topstep", amount: 179_887 });
+  });
+
+  it("counts 'just paid you' and 'You got paid by' once, even a day apart", () => {
+    const msgs = [rise("TopstepTrader LLC just paid you", "2025-12-19", "<a>"), rise("You got paid by TopstepTrader LLC", "2025-12-19", "<b>"), rise("TopstepTrader LLC just paid you", "2025-12-20", "<c>")];
+    const { rows } = previewReceipts(msgs, new Map(), "2026-12-04");
+    expect(rows.filter((r) => r.status === "add")).toHaveLength(1);
+    expect(rows.filter((r) => r.status === "duplicate")).toHaveLength(2);
+  });
+
+  it("still counts equal payouts that are far apart, and skips one already recorded nearby", () => {
+    const apart = [rise("TopstepTrader LLC just paid you", "2025-12-10", "<a>"), rise("TopstepTrader LLC just paid you", "2025-12-24", "<b>")];
+    expect(previewReceipts(apart, new Map(), "2026-12-04").rows.filter((r) => r.status === "add")).toHaveLength(2);
+    const known = new Map(nearPayoutKeys("Topstep", 179_887, "2025-12-11").slice(2, 3).map((k) => [k, 1] as const));
+    expect(previewReceipts([apart[0]!], known, "2026-12-04").rows[0]).toMatchObject({ status: "duplicate" });
+    expect(shiftDay("2025-12-31", 2)).toBe("2026-01-02");
   });
 });

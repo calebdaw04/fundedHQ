@@ -230,8 +230,8 @@ const NOTICE_SUBJECT =
 const CONFIRMED_SUBJECT = /\b(receipt|invoice|order (confirmation|confirmed|#)|payment (received|confirmation|confirmed|successful)|paid you|payout (confirmation|confirmed|sent|processed|approved|completed?|paid)|you('ve| have) been paid)\b/i;
 /** A payment arriving in the trader's account, as payout services word it. */
 const PAID_YOU = /\b(payment received|just paid you|paid you|sent you (money|a payment|\$)|you('ve| have)? (been paid|received (a payment|money|\$)))/i;
-/** "Your payout is being processed": the approved email that follows carries the amount, so counting both doubles it. */
-const PENDING_PAYOUT = /\bpayouts? (is |has been |was )?(being processed|pending|requested|submitted|in review|received)\b|\bpayout request (received|submitted)\b/i;
+/** "Your payout is being processed" / "wants to send you money": the email that says it arrived follows, so counting both doubles it. */
+const PENDING_PAYOUT = /\bpayouts? (is |has been |was )?(being processed|pending|requested|submitted|in review|received)\b|\bpayout request (received|submitted)\b|\b(wants to send you|get ready to receive|incoming payment (is )?(paused|pending|failed)|payment (is )?paused)\b/i;
 /** A recurring charge worded like a payment ("Your monthly payment has been processed") is a fee, not a payout. */
 const SUBSCRIPTION_PAYMENT = /\b(monthly|subscription|recurring|billing|membership|rebill)\b[^.]{0,40}\bpayment\b/i;
 const UPCOMING_SUBJECT =
