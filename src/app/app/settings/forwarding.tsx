@@ -7,7 +7,7 @@ import { Copy, Trash2 } from "lucide-react";
 import { Badge, Card, CardBody, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { EXPENSE_LABEL, type ExpenseCategory } from "@/lib/demo/model";
-import { clearReviewEmailsAction, createForwardingAddressAction, deleteForwardedEmailAction, retryForwardedEmailAction } from "./forwarding-actions";
+import { addReviewedFeesAction, clearReviewEmailsAction, createForwardingAddressAction, deleteForwardedEmailAction, retryForwardedEmailAction } from "./forwarding-actions";
 
 export interface ForwardedEmailView {
   id: string;
@@ -45,6 +45,37 @@ const isProcessing = (e: ForwardedEmailView) => e.note === "Processing";
 const isBundle = (e: ForwardedEmailView) => e.status === "ignored" && !!e.note?.startsWith("Bundle of ");
 /** Newsletters and notices: kept out of the way unless asked for. */
 const isSkipped = (e: ForwardedEmailView) => e.status === "ignored" && e.kind !== "gmail_confirmation" && !isBundle(e);
+
+/** A fee email that shows no price: the trader types the price and it's added. */
+const needsPrice = (e: ForwardedEmailView) => e.status === "needs_review" && e.kind === "fee" && !!e.category && !!e.firm && e.amountCents === null;
+
+function PriceBox({ row, similar, run, pending }: { row: ForwardedEmailView; similar: ForwardedEmailView[]; run: (fn: () => Promise<{ ok: boolean; message: string }>) => void; pending: boolean }) {
+  const [price, setPrice] = React.useState("");
+  const dollars = Number(price.replace(/[$,\s]/g, ""));
+  const valid = Number.isFinite(dollars) && dollars >= 0.01 && dollars <= 10_000;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-subtle">
+      <span>This email doesn’t show a price. How much was it?</span>
+      <label className="flex items-center gap-1">
+        <span className="sr-only">Price in dollars</span>
+        <span aria-hidden>$</span>
+        <input
+          inputMode="decimal"
+          value={price}
+          onChange={(ev) => setPrice(ev.target.value)}
+          placeholder="0.00"
+          className="h-7 w-20 rounded border border-line bg-bg-2 px-2 text-[12px] text-fg"
+        />
+      </label>
+      <Button variant="secondary" size="sm" className="h-7" disabled={pending || !valid} onClick={() => run(() => addReviewedFeesAction([row.id], dollars))}>Add</Button>
+      {similar.length > 1 ? (
+        <Button variant="secondary" size="sm" className="h-7" disabled={pending || !valid} onClick={() => run(() => addReviewedFeesAction(similar.map((s) => s.id), dollars))}>
+          Add all {similar.length} {row.firm} {row.category ? EXPENSE_LABEL[row.category].toLowerCase() : ""} at this price
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 const money = (c: number | null) => (c === null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -198,6 +229,8 @@ export function Forwarding({ available, address, emails, firmDomains, payoutFilt
                           <span>Reading your emails. A big batch can take a minute; click Refresh.</span>
                           <Button variant="secondary" size="sm" className="h-7" onClick={() => run(() => retryForwardedEmailAction(e.id))} disabled={pending}>{pending ? "Reading…" : "Taking too long? Try again"}</Button>
                         </div>
+                      ) : needsPrice(e) ? (
+                        <PriceBox row={e} similar={visible.filter((o) => needsPrice(o) && o.firm === e.firm && o.category === e.category)} run={run} pending={pending} />
                       ) : e.status === "needs_review" ? <div className="text-[11px] text-subtle">Add it yourself on the Expenses page if it’s a fee or payout.</div> : null}
                     </div>
                     <Button variant="ghost" size="icon" aria-label={`Remove ${e.subject ?? "email"} from the list`} onClick={() => run(() => deleteForwardedEmailAction(e.id))} disabled={pending}><Trash2 /></Button>

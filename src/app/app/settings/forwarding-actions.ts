@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { inboundConfig, isInboundConfigured } from "@/lib/inbound/config.server";
 import { processReceivedEmail } from "@/lib/inbound/process.server";
+import { FIRM_EMAIL_IDENTITIES, TOOL_VENDORS } from "@/lib/inbound/parse";
+import { EXPENSE_CATEGORIES } from "@/lib/demo/model";
 
 export type ForwardingResult = { ok: boolean; message: string };
 
@@ -98,4 +100,62 @@ export async function retryForwardedEmailAction(id: string): Promise<ForwardingR
   revalidatePath("/app/settings");
   revalidatePath("/app/expenses");
   return { ok: true, message: "Done. Your receipts and payouts are on the Expenses page." };
+}
+
+const priceSchema = z.object({ ids: z.array(z.uuid()).min(1).max(100), dollars: z.number().finite().min(0.01).max(10_000) });
+
+/**
+ * Some firms' order emails (FundedNext, Lucid) don't show a price. The trader types it in
+ * and each of those emails becomes a fee on Expenses, dated as the email was. Emails that
+ * are already recorded (the same email forwarded twice) are not counted again.
+ */
+export async function addReviewedFeesAction(ids: string[], dollars: number): Promise<ForwardingResult> {
+  const input = priceSchema.safeParse({ ids, dollars });
+  if (!input.success) return { ok: false, message: "Enter a price between $0.01 and $10,000." };
+  const cents = Math.round(input.data.dollars * 100);
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, message: "Sign in again." };
+  const userId = auth.user.id;
+
+  const { data } = await supabase.from("inbound_emails").select("id, received_at, subject, firm_name, kind, category, status, amount_cents").in("id", input.data.ids);
+  type Row = { id: string; received_at: string; subject: string | null; firm_name: string | null; kind: string; category: string | null; status: string; amount_cents: number | null };
+  const firms = new Set(FIRM_EMAIL_IDENTITIES.map((f) => f.firm));
+  const vendors = new Set(TOOL_VENDORS.map((v) => v.name));
+  const rows = ((data ?? []) as Row[]).filter(
+    (r) => r.status === "needs_review" && r.kind === "fee" && r.amount_cents === null && !!r.firm_name && !!r.category && EXPENSE_CATEGORIES.includes(r.category as never) && (firms.has(r.firm_name) || vendors.has(r.firm_name)),
+  );
+  if (!rows.length) return { ok: false, message: "Those emails can’t be added from here. Use Add expense on the Expenses page." };
+
+  const admin = createAdminClient();
+  let added = 0;
+  let already = 0;
+  for (const r of rows) {
+    const isVendor = !firms.has(r.firm_name!);
+    const description = (isVendor ? `${r.firm_name}: ${r.subject ?? ""}` : `From email: ${r.subject ?? ""}`).slice(0, 200);
+    const incurredOn = r.received_at.slice(0, 10);
+    // The same email forwarded twice has the same subject and date.
+    const { data: dupe } = await admin.from("expenses").select("id").eq("user_id", userId).eq("description", description).eq("incurred_on", incurredOn).eq("category", r.category!).limit(1);
+    if (dupe?.length) {
+      already++;
+      await admin.from("inbound_emails").update({ status: "duplicate", note: "Already recorded" }).eq("id", r.id).eq("user_id", userId);
+      continue;
+    }
+    const fee = { user_id: userId, account_id: null, firm_name: isVendor ? null : r.firm_name, category: r.category!, description, amount_cents: cents, incurred_on: incurredOn, source: "email" as const };
+    const { data: row, error } = await admin.from("expenses").insert(fee).select("id").single();
+    if (error) {
+      console.error("[forwarding] add price", error.message);
+      revalidatePath("/app/settings");
+      revalidatePath("/app/expenses");
+      return { ok: false, message: added ? `Added ${added}, then something went wrong. Click Refresh and try again.` : "Couldn’t add it. Try again." };
+    }
+    added++;
+    await admin.from("inbound_emails").update({ status: "added", amount_cents: cents, note: null, expense_id: (row as { id: string }).id }).eq("id", r.id).eq("user_id", userId);
+  }
+  await admin.from("audit_logs").insert({ user_id: userId, action: "forwarding.price_added", entity_type: "expense", metadata: { count: added } });
+  revalidatePath("/app/settings");
+  revalidatePath("/app/expenses");
+  const parts = [`Added ${added} ${added === 1 ? "fee" : "fees"} to Expenses.`];
+  if (already) parts.push(`${already} ${already === 1 ? "was" : "were"} already recorded.`);
+  return { ok: true, message: parts.join(" ") };
 }

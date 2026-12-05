@@ -160,7 +160,37 @@ function amountsIn(line: string): Cents[] {
  * one, otherwise the only amount in the email. Several different amounts and no
  * total line means we can't tell.
  */
+const MONEY = String.raw`\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?`;
+/** Wordings that name the amount actually charged, tried before anything else (and across line breaks). */
+const FEE_PHRASES: RegExp[] = [
+  // TradingView: "Amount paid  Date paid  Payment method  $10.59  2026-11-25  Apple Pay"
+  new RegExp(String.raw`\bamount paid\b.{0,60}?\bpayment method\b\W{0,5}${MONEY}`, "i"),
+  // Topstep: "You have successfully been charged $89.25." (the next line quotes the monthly price)
+  new RegExp(String.raw`\b(?:been|was|were) (?:successfully )?charged(?: you)?\W{0,3}${MONEY}`, "i"),
+  new RegExp(String.raw`\b(?:we(?:'|’)ve|we have) (?:successfully )?charged(?: you)?\W{0,3}${MONEY}`, "i"),
+  // Topstep: "Your monthly payment of $89.25 was successfully processed"
+  new RegExp(String.raw`\bpayment of ${MONEY} (?:was|has been) (?:successfully )?(?:processed|received|charged|paid)`, "i"),
+  new RegExp(String.raw`\bpayment (?:was )?(?:successfully )?(?:processed|received) for ${MONEY}`, "i"),
+];
+const TOTAL_PHRASE = new RegExp(String.raw`\btotal(?: (?:paid|charged|due|amount))?\W{0,6}${MONEY}`, "gi");
+
+function phraseAmount(text: string): Cents | null {
+  const flat = text.replace(/\s+/g, " ");
+  const toCents = (m: RegExpMatchArray) => Number(m[1]!.replace(/,/g, "")) * 100 + Number(m[2] ?? 0);
+  for (const re of FEE_PHRASES) {
+    const m = re.exec(flat);
+    if (m && toCents(m) > 0) return toCents(m);
+  }
+  // "Subtotal $9.95 · Tax $0.64 · Total $10.59": the last total is what was paid.
+  const totals = [...flat.matchAll(TOTAL_PHRASE)].map(toCents).filter((c) => c > 0);
+  return totals.length ? totals[totals.length - 1]! : null;
+}
+
 export function pickAmount(text: string, kind: "fee" | "payout"): Cents | null {
+  if (kind === "fee") {
+    const phrased = phraseAmount(text);
+    if (phrased !== null) return phrased;
+  }
   const lines = text.split(/\n/);
   const keys =
     kind === "fee"
@@ -177,6 +207,13 @@ export function pickAmount(text: string, kind: "fee" | "payout"): Cents | null {
   return all.length === 1 ? all[0]! : null;
 }
 
+/** Order emails from some firms (FundedNext, Lucid) carry no price at all; the trader types it in. */
+const NO_PRICE = "This email doesn’t show a price";
+function noAmountReason(text: string): string {
+  return amountsIn(text).length === 0 ? NO_PRICE : "Couldn’t find a single amount";
+}
+export const NO_PRICE_REASON = NO_PRICE;
+
 const PAYOUT = /\b(payout|withdrawal|you('ve| have) been paid|payment (has been )?(sent|processed|approved|issued)|funds (are )?on (the|their) way|transfer (sent|initiated|completed))\b/i;
 const FEE = /\b(receipt|invoice|order|purchase|payment (received|confirmation|successful)|thank you for your (order|purchase|payment)|subscription|renew(al|ed)?|charged?|activation|reset)\b/i;
 /** Subjects that say this is a receipt or payout, even when they also sound like marketing. */
@@ -188,11 +225,15 @@ const PROMO_SUBJECT =
 /** Reminders about a charge that hasn't happened yet ("Your subscription renews soon"). */
 /** Account and rule notices: not money. */
 const NOTICE_SUBJECT =
-  /\b(breach(ed)?|violation|account (is |has been )?(ready|created|approved|activated|closed|failed|passed)|credentials|log ?in (details|info)|position limits?|trading hours|security (notice|key|alert)|phishing|password|verify your|kyc|cancel(l)?ed|deactivated|could request|eligible (for|to request)|request (a|your) payout|congratulations|you passed)\b|\$\d+ for (a|an)\b/i;
+  /\b(breach(ed)?|violation|account (is |has been )?(ready|created|approved|activated|closed|failed|passed)|credentials|log ?in (details|info)|position limits?|trading hours|security (notice|key|alert)|phishing|password|verify your|kyc|cancel(l)?ed|deactivated|could request|eligible (for|to request)|request (a|your) payout|congratulations|you passed|funded status|activation (complete|required)|funded account (activation|is active|has been)|express funded account (is activated|has been)|trading account (ready|active)|account (is )?active|challenge round)\b|\$\d+ for (a|an)\b/i;
 /** Subjects that confirm money actually moved. */
 const CONFIRMED_SUBJECT = /\b(receipt|invoice|order (confirmation|confirmed|#)|payment (received|confirmation|confirmed|successful)|paid you|payout (confirmation|confirmed|sent|processed|approved|completed?|paid)|you('ve| have) been paid)\b/i;
 /** A payment arriving in the trader's account, as payout services word it. */
 const PAID_YOU = /\b(payment received|just paid you|paid you|sent you (money|a payment|\$)|you('ve| have)? (been paid|received (a payment|money|\$)))/i;
+/** "Your payout is being processed": the approved email that follows carries the amount, so counting both doubles it. */
+const PENDING_PAYOUT = /\bpayouts? (is |has been |was )?(being processed|pending|requested|submitted|in review|received)\b|\bpayout request (received|submitted)\b/i;
+/** A recurring charge worded like a payment ("Your monthly payment has been processed") is a fee, not a payout. */
+const SUBSCRIPTION_PAYMENT = /\b(monthly|subscription|recurring|billing|membership|rebill)\b[^.]{0,40}\bpayment\b/i;
 const UPCOMING_SUBJECT =
   /\b(renews? (soon|tomorrow|in \d+ days?|on)|will (renew|be charged|be billed|expire)|upcoming (renewal|charge|payment|billing|invoice)|(expires?|expiring) (soon|tomorrow|in)|about to (renew|expire)|renewal (notice|reminder)|payment (reminder|due))\b/i;
 const UNSUBSCRIBE = /\bunsubscribe\b|manage (your )?(email )?preferences|email preferences|opt out/i;
@@ -251,6 +292,7 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   // Notices ("You could request a payout tonight", "Account breached") even when they say "payout",
   // unless the subject clearly confirms money moving.
   if (NOTICE_SUBJECT.test(email.subject) && !CONFIRMED_SUBJECT.test(email.subject)) return skip;
+  if (PENDING_PAYOUT.test(email.subject) && !CONFIRMED_SUBJECT.test(email.subject)) return { ...skip, reason: "Payout still being processed, counted when it’s approved" };
   // A reminder that a charge is coming isn't the charge itself; the receipt comes later.
   if (UPCOMING_SUBJECT.test(email.subject)) return { ...skip, reason: "Reminder about an upcoming charge, skipped" };
   // Trading tools (TradingView…): their receipts are costs that belong to no prop firm.
@@ -259,7 +301,7 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
     if (!(FEE.test(email.subject) || RECEIPT_SUBJECT.test(email.subject))) return { ...skip, firm: null, vendor: tool.name, reason: "Not a receipt, skipped" };
     const amount = pickAmount(text, "fee");
     const category: ExpenseCategory = /\b(market )?data\b/i.test(all) && tool.category !== "trade_copier" ? "market_data" : tool.category;
-    return { ...base, firm: null, vendor: tool.name, kind: "fee", category, amount, confident: amount !== null, skipped: false, reason: amount === null ? "Couldn’t find a single amount" : null };
+    return { ...base, firm: null, vendor: tool.name, kind: "fee", category, amount, confident: amount !== null, skipped: false, reason: amount === null ? noAmountReason(text) : null };
   }
 
   // Payout services (Rise, Wise, Deel…): a payment into the trader's account from a firm
@@ -283,7 +325,7 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
 
   // The subject decides first; the body only when the subject says nothing.
   const kind: "fee" | "payout" | "unknown" =
-    PAYOUT.test(email.subject) ? "payout" : FEE.test(email.subject) ? "fee" : PAYOUT.test(text) && !FEE.test(text) ? "payout" : FEE.test(text) && !PAYOUT.test(text) ? "fee" : "unknown";
+    SUBSCRIPTION_PAYMENT.test(email.subject) ? "fee" : PAYOUT.test(email.subject) ? "payout" : FEE.test(email.subject) ? "fee" : PAYOUT.test(text) && !FEE.test(text) ? "payout" : FEE.test(text) && !PAYOUT.test(text) ? "fee" : "unknown";
   // A marketing email whose subject doesn't mention a purchase or payout ("Trade with us",
   // body: "purchase an evaluation for $99") must not be recorded from its body alone.
   if (!subjectSaysWhat && mailingList) return skip;
@@ -292,12 +334,14 @@ export function parseFirmEmail(email: InboundEmail, accountIdentifiers: readonly
   if (kind === "unknown") return { ...skip, reason: "Not a receipt or payout, skipped" };
 
   const amount = pickAmount(text, kind);
+  // A payout email that names no money at all ("Your payout has been processed!") adds nothing.
+  if (kind === "payout" && amount === null && amountsIn(text).length === 0) return { ...skip, reason: "Payout email without an amount, skipped" };
   // The subject says what was bought more reliably than the body (which may mention resets in small print).
   // An order for an account of a given size ("Select Flex 50K") is a new account: an evaluation fee.
   // A firm's order or purchase confirmation is almost always a new account.
   const accountOrder = /\b(order|purchase)\b/i.test(email.subject) && (!!firmFromDomain(senderDomain) || /\b\d{2,3}\s?k\b|\$\d{2,3},000\b/i.test(all));
   const category = kind === "fee" ? feeCategory(email.subject) ?? feeCategory(text) ?? (accountOrder ? "evaluation_fee" : null) : null;
-  const reason = !firm ? "Couldn’t tell which firm this is from" : amount === null ? "Couldn’t find a single amount" : kind === "fee" && !category ? "Couldn’t tell what the fee was for" : null;
+  const reason = !firm ? "Couldn’t tell which firm this is from" : amount === null ? noAmountReason(text) : kind === "fee" && !category ? "Couldn’t tell what the fee was for" : null;
   return { ...base, kind, amount, category, confident: reason === null, skipped: false, reason };
 }
 

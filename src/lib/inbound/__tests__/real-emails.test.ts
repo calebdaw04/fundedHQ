@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { parseFirmEmail, pickAmount } from "@/lib/inbound/parse";
+
+const email = (from: string, subject: string, text: string) => ({ from, subject, text, html: "" });
+const TOPSTEP = "Topstep <account@info.topstep.com>";
+
+describe("emails as the firms actually word them", () => {
+  it("reads the charge on a Topstep order, not the monthly price quoted under it", () => {
+    const text = "Hi Caleb,\nCongratulations on starting your new Trading Combine®!\nBilling information\nYou have successfully been charged $89.25.\nYour recurring payment of $85.00 + tax will be charged monthly starting on November 18, 2026 at 11:59 PM until you earn an Express Funded Account.";
+    expect(parseFirmEmail(email(TOPSTEP, "Order confirmed. Your Trading Combine is ready", text))).toMatchObject({ kind: "fee", firm: "Topstep", category: "evaluation_fee", amount: 8_925, confident: true });
+  });
+
+  it("counts Topstep's monthly payment as a fee, not a payout", () => {
+    const text = "Hi Caleb,\nYour monthly Topstep payment of $89.25 was successfully processed. Your next payment is scheduled for September 24, 2026.";
+    expect(parseFirmEmail(email(TOPSTEP, "Your monthly payment has been processed", text))).toMatchObject({ kind: "fee", category: "monthly_account_fee", amount: 8_925, confident: true });
+  });
+
+  it("does not turn a 'you are funded' announcement into an activation fee", () => {
+    const text = "Congratulations Caleb! You’re officially a Topstep Funded Trader®.\nAccount Size: $50K Buying Power DLL - No Fee\nStandard path\nPut up 5 non-consecutive winning days of $150+\nRequest up to 50% of your balance, up to $4,000";
+    expect(parseFirmEmail(email(TOPSTEP, "[Activation Required] Funded Status: UNLOCKED", text))).toMatchObject({ skipped: true });
+    expect(parseFirmEmail(email(TOPSTEP, "Your Express Funded Account is Activated", "Your account balance starts at $0."))).toMatchObject({ skipped: true });
+    expect(parseFirmEmail(email("no-reply@lucidtrading.com", "Funded Account Activation Complete", "You passed your Lucid Evaluation. Your funded account has officially been activated."))).toMatchObject({ skipped: true });
+  });
+
+  it("counts a Topstep payout once: the approved email, not the 'being processed' one", () => {
+    expect(parseFirmEmail(email(TOPSTEP, "Your payout is being processed 💰", "Your payout of $2,000.00 is being processed."))).toMatchObject({ skipped: true });
+    expect(parseFirmEmail(email(TOPSTEP, "Your payout has been approved 🎉 Instant payout incoming!", "Your payout of $1,800.00 has been approved."))).toMatchObject({ kind: "payout", amount: 180_000, confident: true });
+    expect(parseFirmEmail(email(TOPSTEP, "Your payout has been processed! 🎉", "Congratulations on your payout!\nWise: 1-3 business days.\nACH: 1-3 business days"))).toMatchObject({ skipped: true });
+  });
+
+  it("reads TradingView's total whether the receipt is laid out in a line or in cells", () => {
+    const inline = "Thanks for your purchase\nReceipt: pay_z7sx56aby4bijoj5ghrudagpva\nUsername: calebdaw04\nAmount paid Date paid Payment method\n$10.59 2026-11-25 Apple Pay\nSummary\nStocks, Indices $9.95\nSubtotal $9.95\nTax $0.64\nTotal $10.59\nNext payment\nUS Stock Markets bundle: $9.95 + $0.64 tax on Dec 25, 2026";
+    const cells = "Amount paid\n\nDate paid\n\nPayment method\n\n$7.45\n\n2026-11-25\n\nBank card\n\nSubtotal\n\n$7.00\n\nTax\n\n$0.45\n\nTotal\n\n$7.45\n\nNext payment\n\nCME Group (E-mini included): $7.00 + $0.45 tax on Dec 25, 2026";
+    expect(pickAmount(inline, "fee")).toBe(1_059);
+    expect(pickAmount(cells, "fee")).toBe(745);
+    expect(parseFirmEmail(email("TradingView <noreply@tradingview.com>", "Your receipt", cells))).toMatchObject({ kind: "fee", vendor: "TradingView", amount: 745, confident: true });
+  });
+
+  it("asks for the price when a firm's order email has none", () => {
+    const fundednext = "Challenge Purchase Successful\nDear Caleb Dawit,\nWe have successfully received your payment, and your Challenge Account has been created.\nChallenge Type: Futures Flex Challenge\nAccount Size: 50K";
+    expect(parseFirmEmail(email("FundedNext Futures <no-reply@fundednext.com>", "Payment Successful! Welcome to Your New FundedNext Futures Challenge! - FNFTCHCALEBDAWIT36987", fundednext))).toMatchObject({ kind: "fee", category: "evaluation_fee", amount: null, confident: false, reason: "This email doesn’t show a price" });
+    expect(parseFirmEmail(email("FundedNext Futures <no-reply@fundednext.com>", "Reset Payment Successful - Challenge Reset Request Approved for FNFTCHCALEBDAWIT77914", "We have successfully received your reset payment for FNFTCHCALEBDAWIT77914."))).toMatchObject({ category: "reset_fee", amount: null, reason: "This email doesn’t show a price" });
+    expect(parseFirmEmail(email("Lucid Trading <support@lucidtrading.com>", "Lucid Trading - Order Processing", "We are processing your trading account!\nOrder number: 8338936\nOrder date: August 12, 2026"))).toMatchObject({ kind: "fee", firm: "Lucid Trading", amount: null, reason: "This email doesn’t show a price" });
+  });
+
+  it("skips account notices that only sound like purchases", () => {
+    expect(parseFirmEmail(email("FundedNext Futures <no-reply@fundednext.com>", "Challenge Round 1 complete! Let’s do it again.", "Round 1 is done."))).toMatchObject({ skipped: true });
+    expect(parseFirmEmail(email("no-reply@lucidtrading.com", "Trading Account Active", "Your account is active."))).toMatchObject({ skipped: true });
+  });
+});
