@@ -57,6 +57,12 @@ describe("reading forwarded firm emails", () => {
     }
   });
 
+  it("reads Topstep's payout approval emails", () => {
+    const text = "Hi Caleb,\nCongratulations! Your payout of $979 has been approved, and it’s already been sent to your bank.\nProof of Payout\nMinimum payout is $125. Unsubscribe";
+    expect(parseFirmEmail({ ...email("account@info.topstep.com", "Your payout has been approved 🎉 Instant payout incoming!", text), listUnsubscribe: true })).toMatchObject({ kind: "payout", firm: "Topstep", amount: 97_900, confident: true });
+    expect(parseFirmEmail(email("billing@tradingview.com", "Your subscription is deactivated", "Plan $14.95"))).toMatchObject({ skipped: true });
+  });
+
   it("reads payouts from payout services and skips their other emails", () => {
     expect(parseFirmEmail(email("noreply@wise.com", "TOPSTEP LLC sent you money", "TOPSTEP LLC sent you 1,250.00 USD.\nIt should arrive today."))).toMatchObject({ kind: "payout", firm: "Topstep", amount: 125_000, confident: true });
     expect(parseFirmEmail(email("no-reply@riseworks.io", "You received a payment", "Tradeify Holdings, Corp paid you $2,000.00 into your Rise account."))).toMatchObject({ kind: "payout", firm: "Tradeify", amount: 200_000 });

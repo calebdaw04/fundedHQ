@@ -165,7 +165,7 @@ export function pickAmount(text: string, kind: "fee" | "payout"): Cents | null {
   const keys =
     kind === "fee"
       ? [/\b(grand )?total\b|amount (paid|charged)|total (paid|charged)|you paid|charged/i, /\b(amount|price|cost|paid)\b/i]
-      : [/(payout|withdrawal|transfer|payment) amount|amount (sent|paid|received|approved)|net (amount|payout)|you('ll| will)? receive|sent you|paid you|you('ve| have)? received/i, /\bamount\b|\bpayout\b/i];
+      : [/(payout|withdrawal|transfer|payment) amount|amount (sent|paid|received|approved)|net (amount|payout)|you('ll| will)? receive|sent you|paid you|you('ve| have)? received|payout of/i, /\bamount\b|\bpayout\b/i];
   for (const key of keys) {
     const found = lines.filter((l) => key.test(l)).flatMap(amountsIn).filter((c) => c > 0);
     // A total line usually has one amount; if several, the last is the total.
@@ -188,7 +188,7 @@ const PROMO_SUBJECT =
 /** Reminders about a charge that hasn't happened yet ("Your subscription renews soon"). */
 /** Account and rule notices: not money. */
 const NOTICE_SUBJECT =
-  /\b(breach(ed)?|violation|account (is |has been )?(ready|created|approved|activated|closed|failed|passed)|credentials|log ?in (details|info)|position limits?|trading hours|security (notice|key|alert)|phishing|password|verify your|kyc|cancel(l)?ed|could request|eligible (for|to request)|request (a|your) payout|congratulations|you passed)\b|\$\d+ for (a|an)\b/i;
+  /\b(breach(ed)?|violation|account (is |has been )?(ready|created|approved|activated|closed|failed|passed)|credentials|log ?in (details|info)|position limits?|trading hours|security (notice|key|alert)|phishing|password|verify your|kyc|cancel(l)?ed|deactivated|could request|eligible (for|to request)|request (a|your) payout|congratulations|you passed)\b|\$\d+ for (a|an)\b/i;
 /** Subjects that confirm money actually moved. */
 const CONFIRMED_SUBJECT = /\b(receipt|invoice|order (confirmation|confirmed|#)|payment (received|confirmation|confirmed|successful)|paid you|payout (confirmation|confirmed|sent|processed|approved|completed?|paid)|you('ve| have) been paid)\b/i;
 /** A payment arriving in the trader's account, as payout services word it. */
