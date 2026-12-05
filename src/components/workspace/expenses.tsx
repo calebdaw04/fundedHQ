@@ -109,7 +109,7 @@ export function ExpensesView() {
 
           <FirmLifetimeCard firms={lifetime} forwardingHref={mode === "live" ? `${basePath}/settings#bank` : null} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
 
-          <ImportReceipts forwardingHref={mode === "live" ? `${basePath}/settings#forwarding` : null} />
+          <ImportReceipts forwardingHref={mode === "live" ? `${basePath}/settings#bank` : null} />
 
           {receivedPayouts.length ? (
             <Card>
@@ -292,7 +292,7 @@ function FirmLifetimeCard({ firms, forwardingHref, onShowExpenses }: { firms: Fi
         Fees count when they’re linked to one of the firm’s accounts or tagged with the firm; other costs aren’t tied to a firm. Payouts received are the cash you got after the split
         {estimated ? "; where the net amount wasn’t recorded it’s worked out from the account’s split (an estimate)" : ""}.
         {unknown ? ` ${unknown} payout${unknown === 1 ? " has" : "s have"} no cash amount or split on file and ${unknown === 1 ? "isn’t" : "aren’t"} counted.` : ""} Click a firm to see its expenses.
-        {forwardingHref ? <> <Link href={forwardingHref} className="underline underline-offset-2 hover:text-fg">Connect your bank (read-only) or forward your firm emails</Link> to fill this in automatically.</> : null}
+        {forwardingHref ? <> <Link href={forwardingHref} className="underline underline-offset-2 hover:text-fg">Connect your bank (read-only)</Link> to fill this in automatically.</> : null}
       </p>
     </Card>
   );

@@ -117,16 +117,12 @@ export function ImportReceipts({ forwardingHref }: { forwardingHref: string | nu
           <>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="rounded-md border border-line bg-bg-2 p-3">
-                <div className="flex items-center gap-2 font-medium text-fg"><Mail className="size-4 text-accent" aria-hidden /> Quickest: forward them from Gmail</div>
-                <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
-                  <li>Search Gmail with your firm filter.</li>
-                  <li>Tick the box to select the page.</li>
-                  <li>⋮ → <strong className="text-fg">Forward as attachment</strong> to your FundedHQ address.</li>
-                </ol>
+                <div className="flex items-center gap-2 font-medium text-fg"><Mail className="size-4 text-accent" aria-hidden /> Quickest: connect your bank</div>
+                <p className="mt-2 text-muted">Read-only. FundedHQ finds your prop firm fees, trading tools and payouts at the exact amounts charged.</p>
                 {forwardingHref ? (
-                  <Link href={forwardingHref} className="mt-2 inline-block text-accent underline underline-offset-2">Get your address and filter</Link>
+                  <Link href={forwardingHref} className="mt-2 inline-block text-accent underline underline-offset-2">Connect your bank</Link>
                 ) : (
-                  <p className="mt-2 text-[12px] text-subtle">Available once you sign up and turn on email forwarding.</p>
+                  <p className="mt-2 text-[12px] text-subtle">Available once you sign up.</p>
                 )}
               </div>
 

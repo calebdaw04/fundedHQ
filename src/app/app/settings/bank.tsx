@@ -97,7 +97,7 @@ export function Bank({ available, sandbox, items, review, counts, firms }: BankP
       </CardHeader>
       <CardBody className="space-y-4">
         {!available ? (
-          <p className="text-sm text-muted">Bank connection isn’t switched on yet. In the meantime, forward your firm emails below.</p>
+          <p className="text-sm text-muted">Bank connection isn’t switched on yet.</p>
         ) : (
           <>
             {items.map((it) => (
