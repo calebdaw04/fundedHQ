@@ -35,7 +35,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     supabase.from("trading_accounts").select("id, nickname, firm_name").is("archived_at", null).order("nickname"),
     // These tables come with the email forwarding migration; before it runs they're just empty.
     supabase.from("inbound_addresses").select("token").maybeSingle(),
-    supabase.from("inbound_emails").select("id, received_at, subject, firm_name, kind, category, amount_cents, status, note").order("received_at", { ascending: false }).limit(60),
+    supabase.from("inbound_emails").select("id, received_at, subject, firm_name, kind, category, amount_cents, status, note").order("received_at", { ascending: false }).limit(300),
   ]);
   const token = (forwarding as { token: string } | null)?.token ?? null;
   const forwardedViews: ForwardedEmailView[] = ((forwarded ?? []) as Record<string, unknown>[]).map((e) => ({

@@ -56,7 +56,9 @@ export function Forwarding({ available, address, emails, firmDomains, payoutFilt
   const [copied, setCopied] = React.useState<string | null>(null);
   const [showSkipped, setShowSkipped] = React.useState(false);
   const skippedCount = emails.filter(isSkipped).length;
-  const visible = showSkipped ? emails : emails.filter((e) => !isSkipped(e));
+  // Anything still being read or needing a look comes first, so it's never below the fold.
+  const rank = (e: ForwardedEmailView) => (isProcessing(e) ? 0 : e.status === "needs_review" ? 1 : 2);
+  const visible = (showSkipped ? emails : emails.filter((e) => !isSkipped(e))).map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(({ e }) => e);
   const run = (fn: () => Promise<{ ok: boolean; message: string }>) =>
     start(async () => {
       const r = await fn();
