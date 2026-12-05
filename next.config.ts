@@ -7,16 +7,16 @@ const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT
  * Content Security Policy. Scripts and styles allow 'unsafe-inline' because
  * Next.js and the charts inject small inline scripts/styles (a nonce-based
  * policy would make every page dynamic). Connections are limited to this site
- * and the Supabase project; nothing may frame the site.
+ * the Supabase project and Plaid's bank-connection window (the only thing allowed in a frame); nothing may frame the site.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://cdn.plaid.com${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://*.plaid.com",
   "font-src 'self' data:",
-  `connect-src 'self' ${supabase} ${supabase.replace("https://", "wss://")}${dev ? " ws: http://localhost:*" : ""}`,
-  "frame-src 'none'",
+  `connect-src 'self' https://*.plaid.com ${supabase} ${supabase.replace("https://", "wss://")}${dev ? " ws: http://localhost:*" : ""}`,
+  "frame-src https://cdn.plaid.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

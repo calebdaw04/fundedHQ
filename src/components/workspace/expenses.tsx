@@ -107,7 +107,7 @@ export function ExpensesView() {
             ) : null}
           </section>
 
-          <FirmLifetimeCard firms={lifetime} forwardingHref={mode === "live" ? `${basePath}/settings#forwarding` : null} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+          <FirmLifetimeCard firms={lifetime} forwardingHref={mode === "live" ? `${basePath}/settings#bank` : null} onShowExpenses={(f) => { setFirm(f); setRange("all"); document.getElementById("expense-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
 
           <ImportReceipts forwardingHref={mode === "live" ? `${basePath}/settings#forwarding` : null} />
 
@@ -174,7 +174,7 @@ export function ExpensesView() {
                           </td>
                           <td className="px-2 py-2 text-muted">
                             {e.accountId ? names.get(e.accountId) ?? "Deleted account" : e.firm ?? "—"}
-                            {e.source === "email" ? <div className="text-[11px] text-subtle">From a forwarded email</div> : null}
+                            {e.source === "email" ? <div className="text-[11px] text-subtle">From a forwarded email</div> : e.source === "bank" ? <div className="text-[11px] text-subtle">From your bank</div> : null}
                           </td>
                           <td className="num px-2 py-2 text-right">{formatCents(e.amount)}</td>
                           <td className="whitespace-nowrap px-2 py-2 text-right">
@@ -280,7 +280,7 @@ function FirmLifetimeCard({ firms, forwardingHref, onShowExpenses }: { firms: Fi
                 <td className="num px-2 py-2.5 text-right font-medium">{formatCents(f.totalSpent, { whole: true })}</td>
                 <td className="num px-2 py-2.5 text-right">
                   {formatCents(f.cashReceived, { whole: true })}
-                  <div className="text-[11px] text-subtle">{f.payoutCount} payout{f.payoutCount === 1 ? "" : "s"}{f.emailPayouts ? ` · ${f.emailPayouts} from emails` : ""}{f.estimatedPayouts ? " · includes estimates" : ""}</div>
+                  <div className="text-[11px] text-subtle">{f.payoutCount} payout{f.payoutCount === 1 ? "" : "s"}{f.emailPayouts ? ` · ${f.emailPayouts} from emails` : ""}{f.bankPayouts ? ` · ${f.bankPayouts} from your bank` : ""}{f.estimatedPayouts ? " · includes estimates" : ""}</div>
                 </td>
                 <td className="px-4 py-2.5 text-right"><Pnl cents={f.net} /></td>
               </tr>
@@ -292,7 +292,7 @@ function FirmLifetimeCard({ firms, forwardingHref, onShowExpenses }: { firms: Fi
         Fees count when they’re linked to one of the firm’s accounts or tagged with the firm; other costs aren’t tied to a firm. Payouts received are the cash you got after the split
         {estimated ? "; where the net amount wasn’t recorded it’s worked out from the account’s split (an estimate)" : ""}.
         {unknown ? ` ${unknown} payout${unknown === 1 ? " has" : "s have"} no cash amount or split on file and ${unknown === 1 ? "isn’t" : "aren’t"} counted.` : ""} Click a firm to see its expenses.
-        {forwardingHref ? <> <Link href={forwardingHref} className="underline underline-offset-2 hover:text-fg">Forward your firm emails</Link> to fill this in automatically.</> : null}
+        {forwardingHref ? <> <Link href={forwardingHref} className="underline underline-offset-2 hover:text-fg">Connect your bank (read-only) or forward your firm emails</Link> to fill this in automatically.</> : null}
       </p>
     </Card>
   );

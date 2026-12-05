@@ -81,7 +81,7 @@ export interface Expense {
   /** The prop firm this cost belongs to when it isn't linked to an account. */
   firm?: string | null;
   /** "email" when it was read from a forwarded firm email. */
-  source?: "manual" | "email";
+  source?: "manual" | "email" | "bank";
 }
 
 /** Cash received from a firm that isn't recorded on an account (e.g. read from a payout email). */
@@ -90,7 +90,7 @@ export interface ReceivedPayout {
   date: IsoDate;
   firm: string;
   amount: Cents;
-  source: "manual" | "email";
+  source: "manual" | "email" | "bank";
   note: string;
 }
 

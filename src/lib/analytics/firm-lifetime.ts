@@ -24,6 +24,8 @@ export interface FirmLifetime {
   unknownPayouts: number;
   /** Payouts read from forwarded emails (cash received, not on an account). */
   emailPayouts: number;
+  /** Payouts read from the connected bank. */
+  bankPayouts: number;
   /** Cash received − total spent. */
   net: Cents;
 }
@@ -40,7 +42,7 @@ export function firmLifetime(accounts: readonly DerivedAccount[], expenses: read
   const get = (firm: string) => {
     let f = out.get(firm);
     if (!f) {
-      f = { firm, accounts: 0, evaluationFees: 0, activationFees: 0, resetAndMonthlyFees: 0, otherCosts: 0, totalSpent: 0, payoutCount: 0, grossPayouts: 0, cashReceived: 0, estimatedPayouts: 0, unknownPayouts: 0, emailPayouts: 0, net: 0 };
+      f = { firm, accounts: 0, evaluationFees: 0, activationFees: 0, resetAndMonthlyFees: 0, otherCosts: 0, totalSpent: 0, payoutCount: 0, grossPayouts: 0, cashReceived: 0, estimatedPayouts: 0, unknownPayouts: 0, emailPayouts: 0, bankPayouts: 0, net: 0 };
       out.set(firm, f);
     }
     return f;
@@ -64,6 +66,7 @@ export function firmLifetime(accounts: readonly DerivedAccount[], expenses: read
     f.grossPayouts += r.amount;
     f.cashReceived += r.amount;
     if (r.source === "email") f.emailPayouts++;
+    if (r.source === "bank") f.bankPayouts++;
   }
 
   for (const e of expenses) {

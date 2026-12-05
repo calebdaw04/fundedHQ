@@ -67,7 +67,7 @@ export interface ExpenseRow {
   amount_cents: number;
   incurred_on: string;
   firm_name?: string | null;
-  source?: "manual" | "email" | null;
+  source?: "manual" | "email" | "bank" | null;
 }
 
 export interface ReceivedPayoutRow {
@@ -75,7 +75,7 @@ export interface ReceivedPayoutRow {
   firm_name: string;
   received_on: string;
   amount_cents: number;
-  source: "manual" | "email";
+  source: "manual" | "email" | "bank";
   note: string | null;
 }
 
